@@ -1,15 +1,34 @@
 // rules.js — CHAINSMITH's word rules: what counts as a valid link, and what it scores.
 // Pure functions over the game state; state.js owns the clock and the score bookkeeping.
-// v5 scoring: combo tiers with names, rare-letter bonuses, long-word time bonuses —
-// every point a word earns is named in its breakdown, so the player always sees why.
+// v6 adds three scoring twists on top of the chain rule: a combo ladder that pays
+// tier-up bonuses, gem letters worth bonus points, and long words that buy extra time.
 
-import { WORDS, BASE_WORDS, letterValueSum } from './words.js';
+import { WORDS, BASE_WORDS, LETTER_VALUES, letterValueSum } from './words.js';
 
 export const MIN_WORD_LENGTH = 3;
-export const MAX_WORD_LENGTH = 13;
+export const MAX_WORD_LENGTH = 13; // everyday long words (conversation, understanding) forge too
 export const DOUBLE_LINK_EVERY = 5; // every 5th accepted word must start with two letters
 export const HINT_COST = 15;
-export const OPENING_CHIPS = 3; // the first three links offer tappable starter words
+
+/** The combo ladder: clean-streak thresholds and their names. The multiplier grows
+ *  0.15 per clean link and caps at x3.5; crossing a tier threshold pays a one-off
+ *  tier-up bonus (points and a second of time). */
+export const COMBO_TIERS = [
+  { streak: 0, name: 'Spark' },
+  { streak: 3, name: 'Warm' },
+  { streak: 6, name: 'Hot' },
+  { streak: 10, name: 'Blazing' },
+  { streak: 15, name: 'Inferno' },
+];
+export const TIER_UP_POINTS = 15;
+export const TIER_UP_SECONDS = 1;
+
+/** Gem letters: the rare, high-value letters. A forged word containing one earns a
+ *  gem bonus per distinct gem letter, and every third gem collected buys time. */
+export const GEM_LETTERS = ['J', 'K', 'Q', 'V', 'X', 'Z'];
+export const GEM_POINTS = 8;
+export const GEMS_PER_TIME_BONUS = 3;
+export const GEM_TIME_SECONDS = 2;
 
 /** The letters the next word must start with: the last letter of the current word,
  *  or its last two letters when the next link is a double link. A double link that no
@@ -34,50 +53,40 @@ export function wordsUntilDoubleLink(state) {
   return DOUBLE_LINK_EVERY - (state.chainCount % DOUBLE_LINK_EVERY);
 }
 
-/** Combo tiers: clean streaks climb named heat levels, each with its own multiplier.
- *  Chunky steps a player can feel and see, instead of a creeping +0.1 per word. */
-export const COMBO_TIERS = [
-  { minStreak: 15, name: 'SUPERNOVA', mult: 3.0 },
-  { minStreak: 10, name: 'INFERNO', mult: 2.5 },
-  { minStreak: 6, name: 'BLAZING', mult: 2.0 },
-  { minStreak: 3, name: 'KINDLED', mult: 1.5 },
-  { minStreak: 0, name: 'WARM', mult: 1.0 },
-];
-
-/** The combo tier a clean streak has reached, plus the next tier up (null at the top). */
-export function comboTierForStreak(streak) {
-  const tier = COMBO_TIERS.find((t) => streak >= t.minStreak) ?? COMBO_TIERS[COMBO_TIERS.length - 1];
-  const idx = COMBO_TIERS.indexOf(tier);
-  const next = idx > 0 ? COMBO_TIERS[idx - 1] : null;
-  return { ...tier, next, toNext: next ? next.minStreak - streak : 0 };
-}
-
-/** Chain multiplier: the current combo tier's multiplier. */
+/** Chain multiplier: +0.15 per consecutive clean link, capped at x3.5. */
 export function chainMultiplier(state) {
-  return comboTierForStreak(state.cleanStreak).mult;
+  return Math.min(3.5, 1 + state.cleanStreak * 0.15);
 }
 
-/** Rare letters pay a gem bonus wherever they appear: J, Q, X, Z are worth +10 each. */
-export const RARE_LETTERS = new Set(['J', 'Q', 'X', 'Z']);
-export function rareLetterBonus(word) {
-  let bonus = 0;
-  for (const ch of word) if (RARE_LETTERS.has(ch)) bonus += 10;
-  return Math.min(bonus, 30);
+/** The combo tier a clean streak sits in, and the next tier up (null at the top). */
+export function comboTier(state) {
+  let tier = COMBO_TIERS[0];
+  let next = null;
+  for (let i = 0; i < COMBO_TIERS.length; i++) {
+    if (state.cleanStreak >= COMBO_TIERS[i].streak) tier = COMBO_TIERS[i];
+    else { next = COMBO_TIERS[i]; break; }
+  }
+  return { tier, next };
 }
 
-/** Seconds a forged word adds back: long words buy real time, so hunting length pays twice. */
-export function timeBonusForWord(word) {
-  if (word.length >= 9) return 5;
-  if (word.length >= 7) return 3;
-  return 2;
+/** True when forging one more clean word would cross into the next combo tier. */
+export function tierUpOnNextWord(state) {
+  return COMBO_TIERS.some((t) => t.streak === state.cleanStreak + 1);
 }
 
-/** Length bonus points: 7+ letters +10, 9+ letters +25, 11+ letters +40. */
-export function lengthBonusForWord(word) {
-  if (word.length >= 11) return 40;
-  if (word.length >= 9) return 25;
-  if (word.length >= 7) return 10;
-  return 0;
+/** The distinct gem letters inside a word, in word order. */
+export function gemLettersOf(word) {
+  const found = [];
+  for (const ch of word) {
+    if (GEM_LETTERS.includes(ch) && !found.includes(ch)) found.push(ch);
+  }
+  return found;
+}
+
+/** Seconds a forged word buys: 2 base, +1 for a 7-8 letter word, +2 for 9 or more.
+ *  Long words are harder to find under pressure, so the forge pays time for them. */
+export function timeForWord(word) {
+  return 2 + (word.length >= 9 ? 2 : word.length >= 7 ? 1 : 0);
 }
 
 /** Two real words that could legally continue the chain right now, for teaching
@@ -95,22 +104,6 @@ export function exampleContinuations(state, count = 2) {
   for (const w of options) {
     if (picked.length >= count) break;
     if (!picked.some((p) => p.slice(0, 3) === w.slice(0, 3))) picked.push(w);
-  }
-  return picked;
-}
-
-/** Opening suggestion chips: for the first three links the forge offers three tappable
- *  starter words, so a first-time player's opening chain never stalls. From the fourth
- *  link on the chips are gone and the player smiths alone. */
-export function suggestionChips(state) {
-  if (state.phase !== 'play' || state.history.length >= OPENING_CHIPS) return [];
-  const options = continuations(state)
-    .filter((w) => w.length >= 4 && w.length <= 7 && BASE_WORDS.has(w.toLowerCase()))
-    .sort((a, b) => a.length - b.length || a.localeCompare(b));
-  const picked = [];
-  for (const w of options) {
-    if (picked.length >= 3) break;
-    if (!picked.some((p) => p.slice(-1) === w.slice(-1))) picked.push(w);
   }
   return picked;
 }
@@ -162,24 +155,37 @@ export function checkWord(state, raw) {
   return { ok: true, word, reason: '' };
 }
 
-/** Score one accepted word: letter values at the combo tier's multiplier, doubled on a
- *  double link, plus rare-letter and length bonuses. Returns points, the seconds the
- *  word buys back, and a readable breakdown naming every part of the score. */
+/**
+ * Score one accepted word and split the total into its parts, so the end screen can
+ * show exactly how the score added up: raw letter points, the combo multiplier's
+ * uplift, the double-link doubling, gem bonuses, the long-word bonus, and the
+ * tier-up bonus when this word climbs the combo ladder. In a daily round the day's
+ * gem letter pays double.
+ */
 export function scoreWord(state, word) {
   const base = letterValueSum(word);
-  const tier = comboTierForStreak(state.cleanStreak);
-  const mult = tier.mult;
+  const mult = chainMultiplier(state);
+  const multiplied = Math.round(base * mult);
+  const uplift = multiplied - base;
   const doubled = isDoubleLinkActive(state);
-  const lengthBonus = lengthBonusForWord(word);
-  const rareBonus = rareLetterBonus(word);
-  const timeBonus = timeBonusForWord(word);
-  const points = Math.round(base * mult) + (doubled ? base : 0) + lengthBonus + rareBonus;
-  const parts = [`letters ${base}`, `${tier.name} x${mult.toFixed(1)}`];
+  const doubleExtra = doubled ? base : 0;
+  const gems = gemLettersOf(word);
+  let gemPoints = gems.length * GEM_POINTS;
+  if (state.dailyGem && gems.includes(state.dailyGem)) gemPoints += GEM_POINTS;
+  const lengthBonus = word.length >= 9 ? 25 : word.length >= 7 ? 10 : 0;
+  const tierUp = tierUpOnNextWord(state);
+  const tierPoints = tierUp ? TIER_UP_POINTS : 0;
+  const points = multiplied + doubleExtra + gemPoints + lengthBonus + tierPoints;
+  const parts = [`letters ${base}`, `combo x${mult.toFixed(2).replace(/0$/, '')}`];
   if (doubled) parts.push('double link +100%');
-  if (rareBonus) parts.push(`rare letter +${rareBonus}`);
+  if (gems.length) parts.push(`gem ${gems.join('')} +${gemPoints}`);
   if (lengthBonus) parts.push(`long word +${lengthBonus}`);
-  parts.push(`+${timeBonus}s`);
-  return { points, base, mult, tier, doubled, lengthBonus, rareBonus, timeBonus, breakdown: parts.join(' · ') };
+  if (tierUp) parts.push(`tier up +${tierPoints}`);
+  return {
+    points, base, mult, uplift, doubled, doubleExtra,
+    gems, gemPoints, lengthBonus, tierUp, tierPoints,
+    breakdown: parts.join(' · '),
+  };
 }
 
 // The dictionary indexed by its one- and two-letter prefixes, built once at load:
@@ -206,9 +212,9 @@ export function continuations(state) {
   return found;
 }
 
-/** Pick one legal continuation with the game's seeded RNG (hints, sparks, reforge checks,
- *  shot staging). Prefers authored base words over derived forms, then longer words, so
- *  hints and the screenshot autopilot deal in real vocabulary (TEACHER, not RERETURNING). */
+/** Pick one legal continuation with the game's seeded RNG (hints, reforge checks, shot staging).
+ *  Prefers authored base words over derived forms, then longer words, so hints and the
+ *  screenshot autopilot deal in real vocabulary (TEACHER, not RERETURNING). */
 export function findContinuation(state, rng) {
   const options = continuations(state);
   if (options.length === 0) return null;
@@ -222,14 +228,51 @@ export function findContinuation(state, rng) {
   return best;
 }
 
+/**
+ * Novice suggestion chips: up to three real, legal words a stuck player can tap to
+ * fill the input. Chosen for variety — friendly base words first, each ending in a
+ * different letter so the player sees three different ways the chain can go, with
+ * one longer "stretch" word when the chain allows it. The caller caches the result
+ * on the state so the chips never reshuffle under the player's finger.
+ */
+export function suggestionChips(state) {
+  const options = continuations(state);
+  if (options.length === 0) return [];
+  const friendly = options
+    .filter((w) => BASE_WORDS.has(w.toLowerCase()) && w.length >= 4 && w.length <= 7)
+    .sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const pool = friendly.length >= 3 ? friendly : [...options].sort((a, b) => a.length - b.length || a.localeCompare(b));
+  const chips = [];
+  const endings = new Set();
+  for (const w of pool) {
+    if (chips.length >= 2) break;
+    const end = w.slice(-1);
+    if (endings.has(end)) continue;
+    endings.add(end);
+    chips.push(w);
+  }
+  const stretch = options
+    .filter((w) => w.length >= 8 && !chips.includes(w))
+    .sort((a, b) => (BASE_WORDS.has(b.toLowerCase()) ? 1 : 0) - (BASE_WORDS.has(a.toLowerCase()) ? 1 : 0) || a.length - b.length)[0];
+  if (stretch) chips.push(stretch);
+  for (const w of pool) {
+    if (chips.length >= 3) break;
+    if (!chips.includes(w)) chips.push(w);
+  }
+  return chips.slice(0, 3);
+}
+
+/** Should the suggestion chips show? While the player is finding their feet (the
+ *  first eight links), whenever the clean streak is short, and right after a
+ *  rejection. Once the player is rolling, the training wheels come off. */
+export function chipsVisible(state) {
+  return state.phase === 'play'
+    && (state.chainCount < 8 || state.cleanStreak < 3 || state.lastWasBad);
+}
+
 /** Mask a hint word: first three letters shown, the rest hidden behind dots. */
 export function maskHint(word) {
   return word.slice(0, 3) + '•'.repeat(Math.max(0, word.length - 3));
-}
-
-/** Mask a spark word: first two letters shown — enough to restart a stalled chain. */
-export function maskSpark(word) {
-  return word.slice(0, 2) + '•'.repeat(Math.max(0, word.length - 2));
 }
 
 /** Live typing feedback: could the letters typed so far still grow into a legal word?
@@ -243,3 +286,6 @@ export function inputOnTrack(state) {
 export function inputIsForgeable(state) {
   return state.input.length >= MIN_WORD_LENGTH && checkWord(state, state.input).ok;
 }
+
+/** Letter tile values, re-exported for the renderer. */
+export { LETTER_VALUES };

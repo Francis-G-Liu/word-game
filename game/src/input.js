@@ -1,8 +1,8 @@
 // input.js — keyboard and mouse/touch input for CHAINSMITH.
 // Typing letters builds the word, Enter forges it, Backspace undoes a letter, Esc clears.
-// The on-screen keyboard, starter-word chips, spark and buttons do the same for touch.
+// The on-screen keyboard, suggestion chips, and buttons do the same for mouse and touch.
 
-import { startRound, startDailyRound, submitCurrent, useHint, endRound, setDifficulty, shareLine, DIFFICULTIES } from './state.js';
+import { startRound, submitCurrent, useHint, endRound, setDifficulty, shareLine, DIFFICULTIES } from './state.js';
 import { MAX_WORD_LENGTH, requiredPrefix } from './rules.js';
 
 function pressLetter(state, letter, rerender) {
@@ -27,10 +27,20 @@ function pressBack(state, rerender) {
 
 function pressEnter(state, rerender) {
   if (state.phase === 'title' || state.phase === 'end') {
-    startRound(state);
+    startRound(state, 'heat');
   } else {
     submitCurrent(state);
   }
+  rerender();
+}
+
+/** Tap a suggestion chip: the word fills the input, ready to read and forge.
+ *  The chip never submits for the player — pressing Enter is still the player's move. */
+function pressChip(state, word, rerender) {
+  if (state.phase !== 'play') return;
+  state.input = word;
+  state.shake = false;
+  state.feedback = { kind: 'info', text: `${word} filled in — press Enter to forge it, or edit it first.` };
   rerender();
 }
 
@@ -72,7 +82,6 @@ export function attachInput(state, root, rerender) {
     if (state.phase !== 'play') {
       const pick = DIFFICULTIES[['1', '2', '3'].indexOf(key)];
       if (pick) { setDifficulty(state, pick.id); rerender(); }
-      if (key === 'd' || key === 'D') { startDailyRound(state); rerender(); }
       return;
     }
     if (key === 'Backspace') { event.preventDefault(); pressBack(state, rerender); return; }
@@ -81,26 +90,20 @@ export function attachInput(state, root, rerender) {
   });
 
   root.addEventListener('click', (event) => {
-    const el = event.target.closest('[data-key], [data-chip], [data-spark], button');
+    const el = event.target.closest('[data-key], [data-chip], button');
     if (!el) return;
-    if (el.dataset.chip) {
-      // A starter-word chip drops the whole word into the input, ready to forge.
-      if (state.phase === 'play') { state.input = el.dataset.chip; state.shake = false; rerender(); }
-    } else if (el.dataset.spark) {
-      // The spark fills its first two letters; the player finishes the word.
-      if (state.phase === 'play' && state.sparkWord) {
-        state.input = state.sparkWord.slice(0, 2); state.shake = false; rerender();
-      }
-    } else if (el.dataset.key) {
+    if (el.dataset.key) {
       const k = el.dataset.key;
       if (k === 'BACK') pressBack(state, rerender);
       else if (k === 'CLEAR') { state.input = ''; state.shake = false; rerender(); }
       else if (k === 'ENTER') pressEnter(state, rerender);
       else pressLetter(state, k, rerender);
+    } else if (el.dataset.chip) {
+      pressChip(state, el.dataset.chip, rerender);
     } else if (el.dataset.difficulty) {
       if (state.phase !== 'play') { setDifficulty(state, el.dataset.difficulty); rerender(); }
-    } else if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state); rerender(); }
-    else if (el.id === 'daily-btn') { startDailyRound(state); rerender(); }
+    } else if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state, 'heat'); rerender(); }
+    else if (el.id === 'daily-btn') { startRound(state, 'daily'); rerender(); }
     else if (el.id === 'fill-prefix-btn') {
       // Mouse affordance: one click drops the required starting letters into the input.
       // Letters already typed past the prefix are kept — the badge never wipes progress.

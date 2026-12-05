@@ -1,9 +1,5 @@
 // CHAINSMITH hand-in (Node 22, standard library only).
 //
-// v5: the cover screenshot is the game at its climax (double link, combo tier, rust),
-// the play screen carries its own rules ribbon, and scoring runs on named combo tiers
-// with rare-letter gems, long-word time bonuses, starter chips and a daily forge.
-//
 // The entry is this directory's game/ folder: a static word game a desktop browser plays
 // offline. This program copies game/ and screenshots/ beside this file into /output and
 // writes /output/dossier.json with buildDossier from the vendored make.fun library.

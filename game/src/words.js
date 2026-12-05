@@ -393,16 +393,41 @@ const EXTRA_CHUNKS = [
    foundry smithy forge kiln furnace crucible bellows anvil hammer tongs quench
    ingot billet bloom slab ingot cast mold mould die stamp press lathe mill drill
    grinder polisher buffer sander planer jointer router shaper mortiser tenoner`,
-  // v5: the last everyday gaps a 1,300-word probe caught — civic words a player
-  // reaches for mid-chain (court, goal, site, official) and their kin.
-  `career despite district dollar drug economy edition official site activity court
-   practice opportunity population medical defense security officer behavior goal foreign
-   cling dig rise bind wind grind sting swing become bite bleed flee fight hang light
-   shoot sink slide stick strike swear wring`,
 ];
 
 // Irregular forms English spelling will not generate by rule: strong verbs, odd plurals,
 // comparatives. Authored as plain bases so the expansion below can build on them too.
+// v6 everyday supplement: calendar words, clothing, jobs, -ity nouns, compounds and
+// daily-life vocabulary a player reaches for first (monday, sweater, bike, map, chat).
+// Authored bases like the chunks above: morphology grows their regular families.
+const V6_EVERYDAY = `monday tuesday wednesday thursday friday saturday sunday april june july september december
+  sweater bike map balcony dine headache toothache temperature english grandparent snowman doorway
+  hallway staircase airplane railway supper sunflower seaside countryside hometown downtown
+  encyclopedia vocabulary grammar chat hug clap nod activity possibility opportunity reality
+  quantity security authority majority minority priority capacity facility difficulty necessity
+  emergency currency economy surgery delivery discovery recovery officer engineer firefighter
+  necessary laptop tablet smartphone internet website email password keyboard screen printer
+  player winner loser champion coach referee stadium concert festival parade picnic barbecue
+  camping hiking fishing cycling skiing skating surfing diving sailing rowing boxing wrestling
+  gymnastics athletics marathon trophy medal prize reward noodle dumpling sausage bacon ham
+  steak pasta sushi curry taco burrito muffin brownie pudding jelly jam honey yogurt cereal
+  toast omelette volcano glacier desert jungle savanna tundra canyon cliff cave coast shore
+  lighthouse windmill farmhouse barn cottage cabin tent campfire sofa couch armchair bookshelf
+  wardrobe drawer curtain carpet blanket pillow mattress towel soap shampoo toothbrush toothpaste
+  comb scissors needle thread button zipper pocket wallet purse suitcase umbrella sunglasses
+  necklace bracelet earring calendar diary envelope stamp package parcel shoulder elbow wrist
+  ankle toe thumb chin cheek forehead eyebrow eyelash lip throat chest waist hip thigh heel
+  nail muscle nerve vein artery skeleton skull rib spine joint sneeze hiccup yawn sweat tear
+  frown wink shrug whisper shout scream giggle chuckle grin stare glance peek blink wave kiss
+  shake tremble shiver breathe snore imagine pretend wonder guess suppose believe doubt hope
+  wish prefer adore detest envy admire respect trust forgive apologize promise refuse invite
+  welcome greet introduce congratulate celebrate decorate organize prepare polish scrub sweep
+  mop vacuum iron sew knit crochet fry boil steam roast grill chop slice peel stir pour spill
+  cozy comfy snug tidy messy neat spotless dusty rusty shiny glossy sticky slippery damp soaked
+  frozen boiling steaming freezing chilly mild pleasant awful dreadful splendid marvelous
+  terrific fabulous superb outstanding remarkable ordinary peculiar weird bizarre mysterious
+  magical enchanted haunted sacred holy divine eternal infinite endless boundless timeless ageless`;
+
 const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given wrote written spoke spoken
   broke broken chose chosen drove driven fell felt found got gotten knew known grew grown wore worn
   taught caught bought brought thought told sold held kept slept spent built sent left met sat stood
@@ -411,9 +436,7 @@ const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given 
   drawn flew flown blew blown threw thrown children men women feet teeth mice geese better best
   worse worst farther further less more most many much first second third once twice rebuilt reread
   misled overcame beginning forgetting forgotten becoming welcomed unwelcome made led fed bred wept
-  swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent
-  became beaten bitten bled dug fought fled hung lit risen shone shot sank slid stuck struck
-  swore wrung clung stung swung bound wound`;
+  swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent`;
 
 // Words the forge never accepts, however they might be spelled: kept out of every generated form.
 // MEATED/SHILY/TRUELY are morphology accidents (meat is no verb; shy keeps its y; true drops
@@ -433,7 +456,8 @@ const DIRECT_WORDS = `too yet then here why how what who which whose whom especi
   moreover furthermore nevertheless nonetheless anyway anyhow somehow somewhere anywhere everywhere
   nowhere someone anyone everyone nobody somebody anybody everybody everything something anything
   nothing whatever whoever whenever wherever whichever thus hence henceforth thereby therein
-  thereof thereto hereby wherein whereby whereupon moreover nonetheless nevertheless`.split(/\s+/).filter(Boolean);
+  thereof thereto hereby wherein whereby whereupon moreover nonetheless nevertheless
+  bit bitten did done had learned pants clothes pajamas upstairs downstairs impossible`.split(/\s+/).filter(Boolean);
 
 /** Count the vowel letters in a lowercase word (doubling rules care about one-syllable words). */
 function vowelCount(word) {
@@ -695,7 +719,7 @@ const STRONG_PAST = new Set(`run go eat drink speak write teach catch buy think 
   overcome arise awake bear beat bite bleed breed creep deal dream dwell feed fight flee
   fling forbid freeze grind hang hurt kneel lead leap learn lend lie light mean seek sell
   shine shoot shrink sink slide smell spell spill spin split spoil spread spring stick
-  sting strike swear sweep swell swing tread weep wind withdraw wring cling dig rise`.split(/\s+/).filter(Boolean));
+  sting strike swear sweep swell swing tread weep wind withdraw wring`.split(/\s+/).filter(Boolean));
 
 /** Every first-generation form one base word grows: the base plus its regular family. */
 function expandBase(word) {
@@ -784,7 +808,7 @@ const IRREGULAR_SET = new Set(IRREGULARS.split(/\s+/).filter(Boolean));
 
 /** The authored base vocabulary before morphological expansion (kept for the size report). */
 export const BASE_WORDS = new Set(
-  (WORD_CHUNKS.join(' ') + ' ' + EXTRA_CHUNKS.join(' ') + ' ' + SUPPLEMENT + ' ' + IRREGULARS)
+  (WORD_CHUNKS.join(' ') + ' ' + EXTRA_CHUNKS.join(' ') + ' ' + SUPPLEMENT + ' ' + V6_EVERYDAY + ' ' + IRREGULARS)
     .split(/\s+/).filter(Boolean).map((w) => w.toLowerCase()),
 );
 

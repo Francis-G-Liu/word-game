@@ -1,13 +1,10 @@
-// shots.js — the screenshot scenes behind ?shot=play|start|opening|end.
+// shots.js — the screenshot scenes behind ?shot=cover|combo|double|end.
 // Each scene drives the real game rules (startRound, submitCurrent, tick) with a seeded
 // autopilot, so a screenshot shows a state a player could truly reach, and the same seed
 // always stages the same frame. The clock is frozen in shot mode: no timers run.
-// v5 order: the cover is the game at its climax — double link, combo tier, rust and
-// score popup in one frame — then how-to, the friendly opening, and the final chain.
 
-import { createGame, startRound, submitCurrent, tick } from './state.js';
-import { findContinuation, continuations, requiredPrefix, rareLetterBonus } from './rules.js';
-import { BASE_WORDS } from './words.js';
+import { createGame, startRound, submitCurrent, tick, dailySetup } from './state.js';
+import { findContinuation, requiredPrefix, continuations, gemLettersOf } from './rules.js';
 
 /** Forge one autopilot word: ask the rules for a legal continuation and submit it for real. */
 function forgeOne(state) {
@@ -18,65 +15,83 @@ function forgeOne(state) {
   return state.phase === 'play';
 }
 
-/** Forge a word chosen for the camera: prefer long words and rare-letter gems among
- *  authored base words, so the staged chain shows the game's bonuses honestly. */
-function forgeShowy(state) {
-  const options = continuations(state).filter((w) => BASE_WORDS.has(w.toLowerCase()));
+/** Forge one autopilot word that carries a gem letter, when the chain allows one. */
+function forgeGemWord(state) {
+  const options = continuations(state).filter((w) => gemLettersOf(w).length > 0);
   if (!options.length) return forgeOne(state);
-  let best = null;
-  let bestScore = -1;
-  for (let i = 0; i < 8; i++) {
-    const pick = options[Math.floor(state.rng() * options.length)];
-    const score = pick.length + (rareLetterBonus(pick) > 0 ? 6 : 0);
-    if (score > bestScore) { bestScore = score; best = pick; }
-  }
-  state.input = best;
+  state.input = options[Math.floor(state.rng() * options.length)];
   submitCurrent(state);
   return state.phase === 'play';
 }
 
-/** Stage the named scene and return its frozen state. Unknown names stage the title. */
+/** Forge one autopilot word that keeps the chain rich: among the legal continuations,
+ *  keep the one whose own ending offers the most continuations for the link after it —
+ *  so a staged double link really lands instead of fizzling. */
+function forgeBest(state) {
+  const options = continuations(state);
+  if (!options.length) return false;
+  let bestWord = options[0];
+  let bestCount = -1;
+  for (const word of options) {
+    const probe = {
+      ...state,
+      currentWord: word,
+      chainCount: state.chainCount + 1,
+      linkFallback: false,
+      used: new Set([...state.used, word]),
+    };
+    const count = continuations(probe).length;
+    if (count > bestCount) { bestCount = count; bestWord = word; }
+  }
+  state.input = bestWord;
+  submitCurrent(state);
+  return state.phase === 'play';
+}
+
+/** Stage the named scene and return its frozen state. Unknown names stage the cover. */
 export function stageShot(name, seed) {
   const state = createGame(seed);
-  if (name !== 'play' && name !== 'end' && name !== 'opening') {
-    // Title / how-to screen, with a remembered best score a returning player would carry.
+  // Pin the daily forge to a fixed date so the cover photographs identically forever.
+  state.daily = dailySetup('2026-12-07');
+  state.dailyBest = 0;
+  if (name !== 'combo' && name !== 'double' && name !== 'end') {
+    // Cover: the hero demo chain, the two start buttons, and a returning player's best.
     state.bestScore = 615;
     return state;
   }
 
   startRound(state);
   state.bestScore = name === 'end' ? 200 : 615; // the end scene then earns its NEW BEST badge
-
-  if (name === 'opening') {
-    // A first chain forming: two words forged, starter chips still on offer, the
-    // third word half-typed — the friendly on-ramp a new player actually sees.
-    forgeOne(state);
+  if (name === 'combo') {
+    // The combo climax: eleven clean links climb to BLAZING, the last of them a gem
+    // word, so the ladder strip, the score popup with its tier burst, the gem tiles
+    // and a full chain history all show in one frame.
+    for (let i = 0; i < 10 && forgeOne(state); i++) { /* climb the ladder */ }
+    forgeGemWord(state);
+    tick(state, 36); // the first rust falls after its grace period
     forgeOne(state);
     const next = findContinuation(state, state.rng);
-    state.input = next ? next.slice(0, requiredPrefix(state).length + 1) : '';
-    state.timeLeft = 52;
+    state.input = next ? next.slice(0, Math.min(next.length - 1, 3)) : '';
+    state.timeLeft = 41;
     return state;
   }
 
-  if (name === 'play') {
-    // The cover: a round at its climax. Fourteen words forged clean (the 5th and 10th
-    // were double links, badged in the chain), two rust events down, the combo at
-    // INFERNO, and the 15th word — another DOUBLE LINK — typed in full and glowing
-    // ready, so the badge, the two link letters, the tier, the rust tiles, the score
-    // popup and the rules ribbon all tell the game's story in one frame.
-    for (let i = 0; i < 5 && forgeShowy(state); i++) { /* forge through the first double link */ }
-    tick(state, 16); // first rust falls (after its grace period)
-    for (let i = 0; i < 5 && forgeShowy(state); i++) { /* forge through the second double link */ }
-    tick(state, 16); // second rust falls
-    for (let i = 0; i < 4 && forgeShowy(state); i++) { /* build to the third double link */ }
+  if (name === 'double') {
+    // The teaching moment: four words forged, one rejected word on screen with its
+    // plain-words reason and two live examples, the suggestion chips back in view,
+    // and the fifth word — the DOUBLE LINK — half-typed under its glowing badge.
+    for (let i = 0; i < 4 && forgeBest(state); i++) { /* four links, double link due next */ }
+    const prefix = requiredPrefix(state);
+    state.input = `${prefix}ZZ`;
+    submitCurrent(state); // a real rejection: teaches, brings the chips back
     const next = findContinuation(state, state.rng);
-    state.input = next ?? '';
-    state.timeLeft = 24;
+    state.input = next ? next.slice(0, Math.min(next.length - 1, prefix.length + 1)) : prefix;
+    state.timeLeft = 38;
     return state;
   }
 
   // end: forge words and let the clock run out through the real tick path.
-  for (let i = 0; i < 16 && forgeShowy(state); i++) {
+  for (let i = 0; i < 18 && forgeOne(state); i++) {
     tick(state, 5);
     if (state.phase !== 'play') break;
   }
