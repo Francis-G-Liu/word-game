@@ -4,7 +4,7 @@
 import { WORDS, BASE_WORDS, letterValueSum } from './words.js';
 
 export const MIN_WORD_LENGTH = 3;
-export const MAX_WORD_LENGTH = 11;
+export const MAX_WORD_LENGTH = 13; // v4: everyday long words (conversation, understanding) forge too
 export const DOUBLE_LINK_EVERY = 5; // every 5th accepted word must start with two letters
 export const HINT_COST = 15;
 

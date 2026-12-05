@@ -13,6 +13,9 @@ const seed = Number.parseInt(params.get('seed') ?? '', 10) || 1;
 const shot = params.get('shot');
 
 if (shot) {
+  // Shot mode freezes every animation (score popup mid-pop, caret pulse) so the
+  // same seed always photographs byte-for-byte identically.
+  document.body.classList.add('shot-mode');
   render(stageShot(shot, seed), root);
 } else {
   const state = createGame(seed);

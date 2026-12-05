@@ -14,23 +14,23 @@ body {
 
 h1.logo {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 38px;
+  font-size: 34px;
   letter-spacing: 6px;
   text-align: center;
   color: #ffcf87;
   text-shadow: 0 0 26px rgba(255, 150, 40, .45), 0 3px 0 #7a4a12;
 }
-.tagline { text-align: center; font-size: 16.5px; color: #d9c39a; margin: 1px 0 7px; }
+.tagline { text-align: center; font-size: 16.5px; color: #d9c39a; margin: 1px 0 4px; }
 .tagline b { color: #ffb347; }
 
 .panel {
   background: linear-gradient(180deg, #2e2318, #241a11);
   border: 2px solid #6b4a22;
   border-radius: 14px;
-  padding: 10px 18px;
+  padding: 8px 18px;
   box-shadow: 0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,200,120,.15);
 }
-.howto h2 { font-size: 19px; color: #ffcf87; letter-spacing: 1px; margin-bottom: 6px; }
+.howto h2 { font-size: 19px; color: #ffcf87; letter-spacing: 1px; margin-bottom: 4px; }
 .howto li { font-size: 14.5px; line-height: 1.32; margin: 3px 0 3px 20px; }
 .howto .twist { color: #ffb347; font-weight: 700; }
 .howto .controls { margin-top: 8px; font-size: 14px; color: #cbb489; }
@@ -138,14 +138,14 @@ button:disabled { opacity: .45; cursor: default; filter: none; }
 .actions { display: flex; gap: 10px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 
 /* ---- end screen ---- */
-.end-score { text-align: center; margin: 8px 0 4px; }
-.end-score .big { font-size: 54px; font-weight: 900; color: #ffcf87; text-shadow: 0 0 24px rgba(255,150,40,.4); line-height: 1; }
-.end-score .rank { font-family: Georgia, serif; font-size: 24px; color: #ffb347; margin-top: 4px; }
-.end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 9px; margin: 10px 0; }
+.end-score { text-align: center; margin: 4px 0 2px; }
+.end-score .big { font-size: 44px; font-weight: 900; color: #ffcf87; text-shadow: 0 0 24px rgba(255,150,40,.4); line-height: 1; }
+.end-score .rank { font-family: Georgia, serif; font-size: 22px; color: #ffb347; margin-top: 2px; }
+.end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 7px 0; }
 .end-stats .stat { background: #241a11; border: 2px solid #6b4a22; border-radius: 12px; padding: 8px 12px; text-align: center; }
 .end-stats .label { font-size: 12.5px; letter-spacing: 2px; color: #cbb489; }
 .end-stats .value { font-size: 24px; font-weight: 800; color: #ffcf87; }
-.chain-recap { font-size: 16px; line-height: 1.75; word-break: break-word; }
+.chain-recap { font-size: 16px; line-height: 1.6; word-break: break-word; }
 .chain-recap .w { background: #17100a; border: 1px solid #6b4a22; border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
 .chain-recap .w b { color: #ffb347; }
 .chain-recap .sep { color: #a98f63; }
@@ -175,7 +175,7 @@ button.ready { box-shadow: 0 0 18px rgba(155, 225, 93, .65), 0 4px 0 #7a4a12; }
 .howto li .tiles { display: inline-flex; vertical-align: middle; margin: 0 2px; }
 .howto li .arrow { font-size: 20px; vertical-align: middle; }
 
-.difficulty-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 7px; }
+.difficulty-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
 .diff-btn {
   display: flex; flex-direction: column; gap: 1px; align-items: center;
   background: #241a11; color: #cbb489; border: 2px solid #6b4a22;
@@ -187,7 +187,7 @@ button.ready { box-shadow: 0 0 18px rgba(155, 225, 93, .65), 0 4px 0 #7a4a12; }
   box-shadow: 0 0 14px rgba(255,160,40,.55), 0 3px 0 #7a4a12;
 }
 .diff-btn.selected span { color: #5a3a10; }
-.best-line { text-align: center; margin-top: 5px; font-size: 14.5px; color: #d9c39a; }
+.best-line { text-align: center; margin-top: 3px; font-size: 14.5px; color: #d9c39a; }
 .best-line b { color: #ffcf87; }
 
 .pips { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
@@ -251,10 +251,77 @@ button.need-badge:hover { filter: brightness(1.08); }
 button:focus-visible, .key:focus-visible {
   outline: 3px solid #9be15d; outline-offset: 2px;
 }
+
+/* ---- v4: frozen animations in screenshot mode (byte-stable retakes) ---- */
+body.shot-mode *, body.shot-mode *::before, body.shot-mode *::after {
+  animation: none !important;
+  transition: none !important;
+}
+body.shot-mode .gain-chip { opacity: 1; transform: translateX(100%); }
+body.shot-mode .tile.empty.caret { opacity: .9; }
+
+/* ---- v4: twist cards on the title screen, end-screen breakdown ---- */
+.twist-strip { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 2px; }
+.twist-card {
+  flex: 1 1 240px; background: #17100a; border: 2px solid #6b4a22; border-radius: 12px;
+  padding: 6px 12px 7px;
+}
+.twist-card h3 { font-size: 15px; letter-spacing: 1.5px; color: #ffcf87; margin-bottom: 6px; }
+.twist-card.hot { border-color: #c97b12; box-shadow: 0 0 14px rgba(255,160,40,.25); }
+.twist-card.rust h3 { color: #ff9d5c; }
+.twist-demo { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-height: 40px; }
+.twist-demo .arrow { font-size: 22px; }
+.twist-card p { font-size: 13.5px; line-height: 1.4; color: #d9c39a; margin-top: 6px; }
+.twist-card p b { color: #ffb347; }
+.dict-line { font-size: 14px; line-height: 1.4; color: #d9c39a; margin-top: 7px; }
+.dict-line b { color: #ffcf87; }
+.breakdown-line {
+  font-size: 14.5px; line-height: 1.5; color: #d9c39a; text-align: center;
+  background: #17100a; border: 1px solid #6b4a22; border-radius: 10px; padding: 8px 14px;
+}
+.breakdown-line b { color: #ffcf87; }
+
+/* ---- v4 mobile: 390px phones — 44px+ tap targets, no sideways scroll,
+   the Forge action pinned in reach while the chain history scrolls below ---- */
 @media (max-width: 640px) {
-  .tile { width: 38px; height: 44px; font-size: 22px; }
-  .tile.small { width: 30px; height: 34px; font-size: 17px; }
-  .key { width: 42px; height: 40px; font-size: 18px; }
-  .key.wide { width: 88px; }
-  h1.logo { font-size: 32px; letter-spacing: 3px; }
+  body { padding: 8px 4px 10px; overflow-x: hidden; }
+  #app { width: 100%; }
+  .tile { width: 34px; height: 40px; font-size: 20px; }
+  .tile.small { width: 27px; height: 31px; font-size: 15px; }
+  .tile small { font-size: 9px; right: 2px; }
+  .tiles { gap: 3px; }
+  h1.logo { font-size: 30px; letter-spacing: 3px; }
+  .tagline { font-size: 15px; }
+  .panel { padding: 10px 8px; }
+  .hud { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .hud .stat { flex: none; padding: 5px 6px; }
+  .hud .stat .value { font-size: 21px; }
+  .hud .stat .label { font-size: 10.5px; letter-spacing: 1px; }
+  .hud .stat .sub { font-size: 11.5px; }
+  .gain-chip { right: -2px; top: -14px; transform: none; animation: none; opacity: 1; font-size: 14px; }
+  /* Actions sit above the keyboard on phones: the Forge button is in reach the
+     moment a word is typed, and the sticky bar can never cover a keyboard row. */
+  .play-grid .panel { display: flex; flex-direction: column; }
+  .play-grid .actions { order: 1; }
+  .play-grid .keyboard { order: 2; }
+  .keyboard { width: 100%; }
+  .krow { width: 100%; gap: 4px; }
+  .key {
+    flex: 1 1 0; min-width: 0; width: auto; height: 52px; min-height: 52px;
+    font-size: 17px; padding: 0 2px;
+  }
+  .key.wide { flex: 1.35 1 0; width: auto; font-size: 14px; }
+  .actions {
+    position: sticky; bottom: 0; z-index: 5; margin-top: 8px; padding: 8px 0 2px;
+    background: linear-gradient(180deg, rgba(26,19,14,0), #1a130e 38%);
+  }
+  .actions button { min-height: 48px; font-size: 16px; padding: 10px 18px; }
+  .need-badge { min-height: 44px; font-size: 15px; }
+  .feedback { font-size: 15.5px; }
+  .twist-card { flex: 1 1 100%; }
+  .diff-btn { min-width: 0; flex: 1 1 0; min-height: 52px; padding: 6px 8px; }
+  .difficulty-row { flex-wrap: nowrap; }
+  #start-btn, #again-btn { width: 100%; min-height: 52px; }
+  .end-stats { grid-template-columns: 1fr 1fr; }
+  .share-box .ghost { min-height: 48px; }
 }

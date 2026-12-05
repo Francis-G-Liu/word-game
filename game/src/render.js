@@ -31,10 +31,16 @@ function renderDifficultyRow(state) {
   return `<div class="difficulty-row" role="group" aria-label="Difficulty">${buttons}</div>`;
 }
 
-/** A word whose first two letters glow: the receiving end of a double link (LEMON after TEMPLE). */
-function wordTilesHeadLink(word) {
+/** A word whose first letters glow: the receiving end of a link (RIVER after EMBER). */
+function wordTilesHeadLink(word, count = 2) {
   return `<span class="tiles">${word.split('').map((ch, i) =>
-    tile(ch, i < 2 ? 'link' : '', true)).join('')}</span>`;
+    tile(ch, i < count ? 'link' : '', true)).join('')}</span>`;
+}
+
+/** A word with one letter shown rusted away, for the rust card on the title screen. */
+function wordTilesRusted(word, rustedLetter) {
+  return `<span class="tiles">${word.split('').map((ch) =>
+    tile(ch, ch === rustedLetter ? 'rusted' : '', true)).join('')}</span>`;
 }
 
 function renderTitle(state) {
@@ -56,14 +62,27 @@ function renderTitle(state) {
       <div class="step"><b>2</b><span>Type a word that <em>starts with it</em></span></div>
       <div class="step"><b>3</b><span>Press <em>Enter</em> to forge it: points + 2 seconds</span></div>
     </div>
-    <div class="example-chain"><span class="cap">An example chain — the glowing letter ends one word and starts the next (EMBER ends in <b>R</b>, so RIVER starts with <b>R</b>):</span>${exampleHtml}<span class="double-chip">5th word = DOUBLE LINK ×2</span></div>
-    <div class="score-strip"><span>⏱ <b>60 seconds</b> a round</span><span>⚒ each word <b>+2s</b></span><span>🔢 letter points × streak (up to <b>×3</b>)</span><span>📏 long words <b>+10 / +25</b></span><span>✗ a rejected word <b>−2s</b></span></div>
-    <ul>
-      <li><span class="twist">Double links:</span> every 5th word must start with the last <b>TWO</b> letters and scores <b>double</b> — ${wordTiles('TEMPLE', 2, true)} <span class="arrow">→</span> ${wordTilesHeadLink('LEMON')}. If no word can make a double link, it fizzles to a single link.</li>
-      <li><span class="twist">Beware the rust:</span> at the heat's pace one letter <b>rusts away</b> ${tile('X', 'rusted', true)} and can never be used again this round — the first rust waits, so forge your opening chain in peace. Watch the streak: clean links raise your multiplier up to ×3; a rejected word costs −2s and breaks it.</li>
-      <li>The forge dictionary accepts <b>${dictionarySize} common English words</b> — plurals, -ing, -ed, -ly and friends included — 3+ letters, not already used. As you type, the forge tells you live whether your word is <b>on track</b>, and glows when it is ready to forge. A rejected word always says why — and names a word that would work.</li>
-    </ul>
-    <p class="controls">Controls: type letters or tap the on-screen keyboard · <kbd>Enter</kbd> forge the word · <kbd>Backspace</kbd> undo a letter · <kbd>Esc</kbd> clear · Hint button reveals a word for ${HINT_COST} pts.</p>
+    <div class="example-chain"><span class="cap">One chain, start to finish — each glowing letter ends a word and starts the next:</span>${exampleHtml}</div>
+    <div class="twist-strip">
+      <div class="twist-card">
+        <h3>⛓ THE LINK</h3>
+        <div class="twist-demo">${wordTiles('EMBER', 1, true)}<span class="arrow">→</span>${wordTilesHeadLink('RIVER', 1)}</div>
+        <p>EMBER ends in glowing <b>R</b>, so the next word starts with <b>R</b>. Chain as many as you can.</p>
+      </div>
+      <div class="twist-card hot">
+        <h3>◆ DOUBLE LINK ×2</h3>
+        <div class="twist-demo">${wordTiles('TEMPLE', 2, true)}<span class="arrow">→</span>${wordTilesHeadLink('LEMON', 2)}</div>
+        <p>Every <b>5th</b> word takes the last <b>TWO</b> letters for <b>double points</b>. No word fits? It fizzles to one letter.</p>
+      </div>
+      <div class="twist-card rust">
+        <h3>☠ THE RUST</h3>
+        <div class="twist-demo">${wordTilesRusted('WINDOW', 'W')}</div>
+        <p>At your heat's pace one letter <b>rusts away forever</b> — words using it are rejected. The first rust waits: open in peace.</p>
+      </div>
+    </div>
+    <div class="score-strip"><span>⏱ <b>${difficulty.seconds} seconds</b> on ${difficulty.label}</span><span>⚒ each word <b>+2s</b></span><span>🔢 letter points × streak (up to <b>×3</b>)</span><span>📏 long words <b>+10 / +25</b></span><span>✗ rejected <b>−2s</b> + streak breaks</span></div>
+    <p class="dict-line">The forge dictionary accepts <b>${dictionarySize} common English words</b> — plurals, -ing, -ed, -ly and friends included — 3 to 13 letters, never the same word twice. As you type, the forge shows live whether you are <b>on track</b> and glows when a word is ready; a rejected word always says why, and names a word that would work.</p>
+    <p class="controls">Controls: type letters or tap the on-screen keyboard · <kbd>Enter</kbd> forge · <kbd>Backspace</kbd> undo · <kbd>Esc</kbd> clear · tap the glowing badge to fill the starting letters · Hint reveals a word for ${HINT_COST} pts.</p>
   </section>
   ${renderDifficultyRow(state)}
   ${bestLine}
@@ -210,12 +229,15 @@ function renderEnd(state) {
     </div>
     <div class="end-stats">
       <div class="stat"><div class="label">WORDS FORGED</div><div class="value">${stats.wordsForged}</div></div>
-      <div class="stat"><div class="label">LONGEST WORD</div><div class="value">${esc(stats.longestWord)}</div></div>
+      <div class="stat"><div class="label">LETTER POINTS</div><div class="value">${stats.letterPoints}</div></div>
+      <div class="stat"><div class="label">DOUBLE LINKS</div><div class="value">${stats.doubleLinks}</div></div>
+      <div class="stat"><div class="label">LONGEST CHAIN</div><div class="value">${stats.longestChain}</div></div>
+      <div class="stat"><div class="label">MULTIPLIER PEAK</div><div class="value">${stats.bestMultiplier}</div></div>
       <div class="stat"><div class="label">BEST WORD</div><div class="value">${esc(stats.bestWord)}</div></div>
-      <div class="stat"><div class="label">BEST STREAK</div><div class="value">${stats.bestStreak} · ${stats.bestMultiplier}</div></div>
+      <div class="stat"><div class="label">LONGEST WORD</div><div class="value">${esc(stats.longestWord)}</div></div>
       <div class="stat"><div class="label">BEST ${esc(stats.difficultyLabel).toUpperCase()} SCORE</div><div class="value">${stats.bestScore}</div></div>
-      <div class="stat"><div class="label">LETTERS RUSTED</div><div class="value">${stats.rustedCount}</div></div>
     </div>
+    <p class="breakdown-line">How it added up: <b>${stats.letterPoints}</b> raw letter points, lifted by streak multipliers (peak <b>${stats.bestMultiplier}</b> over a best streak of ${stats.bestStreak}), <b>${stats.doubleLinks}</b> double link${stats.doubleLinks === 1 ? '' : 's'} at double value, plus long-word bonuses. ${stats.rustedCount} letter${stats.rustedCount === 1 ? '' : 's'} rusted away along the way.</p>
     <h3 class="recap-title">YOUR CHAIN</h3>
     <p class="chain-recap">${recap}</p>
     <div class="share-box">

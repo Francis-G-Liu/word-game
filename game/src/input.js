@@ -93,7 +93,13 @@ export function attachInput(state, root, rerender) {
     } else if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state); rerender(); }
     else if (el.id === 'fill-prefix-btn') {
       // Mouse affordance: one click drops the required starting letters into the input.
-      if (state.phase === 'play') { state.input = requiredPrefix(state); state.shake = false; rerender(); }
+      // Letters already typed past the prefix are kept — the badge never wipes progress.
+      if (state.phase === 'play') {
+        const prefix = requiredPrefix(state);
+        if (!state.input.startsWith(prefix)) state.input = prefix;
+        state.shake = false;
+        rerender();
+      }
     }
     else if (el.id === 'forge-btn') pressEnter(state, rerender);
     else if (el.id === 'hint-btn') { useHint(state); rerender(); }

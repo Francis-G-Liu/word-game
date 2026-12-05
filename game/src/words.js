@@ -361,6 +361,38 @@ const EXTRA_CHUNKS = [
    sword shield spear axe mace bow arrow crossbow dagger lance halberd flail whip staff wand
    armor helmet gauntlet greave pauldron chainmail platemail buckler targe kite
    bravery cleanliness owner partner hike adjust mount estimate determine calculate comfortable`,
+  // v4: everyday words a probe of 2,000+ plausible player inputs caught missing —
+  // civic vocabulary, -ves plurals, long compounds, and the adverb stems -ly grows from.
+  `country service information art war research situation society knowledge circumstance
+   contemporary conversation thunderstorm shelf loaf scarf probable possible certain exact
+   literal definite complete perfect extreme incredible fortunate rare bare near high
+   government community development environment experience education business industry
+   technology language literature mathematics science history geography chemistry biology
+   physics economics politics religion philosophy psychology sociology anthropology
+   architecture engineering medicine pharmacy veterinary dentistry nursing therapy
+   journalism photography cinematography choreography calligraphy typography
+   kindergarten elementary secondary university scholarship fellowship internship
+   apprenticeship championship tournament competition exhibition performance
+   presentation demonstration celebration graduation anniversary birthday wedding
+   honeymoon vacation adventure journey expedition excursion pilgrimage migration
+   immigration emigration revolution constitution declaration independence democracy
+   monarchy aristocracy bureaucracy diplomacy negotiation mediation arbitration
+   investigation interrogation prosecution litigation jurisdiction legislation
+   administration organisation organization association corporation institution
+   foundation federation confederation parliament congress senate assembly council
+   committee commission department ministry agency bureau office headquarters
+   marketplace supermarket department bookstore pharmacy bakery butchery grocery
+   restaurant cafeteria pizzeria brewery winery distillery refinery factory
+   warehouse laboratory observatory planetarium aquarium terrarium vivarium
+   gymnasium auditorium stadium colosseum amphitheater amphitheatre cathedral
+   monastery convent hermitage sanctuary chapel basilica synagogue mosque temple
+   pagoda shrine altar pulpit lectern baptistry sacristy cloister refectory
+   dormitory cafeteria infirmary dispensary mortuary crematorium cemetery mausoleum
+   lighthouse windmill watermill sawmill gristmill treadmill distillery tannery
+   pottery bakery brewery creamery hatchery fishery cannery refinery smeltery
+   foundry smithy forge kiln furnace crucible bellows anvil hammer tongs quench
+   ingot billet bloom slab ingot cast mold mould die stamp press lathe mill drill
+   grinder polisher buffer sander planer jointer router shaper mortiser tenoner`,
 ];
 
 // Irregular forms English spelling will not generate by rule: strong verbs, odd plurals,
@@ -376,10 +408,24 @@ const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given 
   swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent`;
 
 // Words the forge never accepts, however they might be spelled: kept out of every generated form.
+// MEATED/SHILY/TRUELY are morphology accidents (meat is no verb; shy keeps its y; true drops
+// its e) that curation keeps out even if a future rule change would grow them again.
 const BLOCKED = new Set([
   'ASS', 'DAMN', 'BITCH', 'FUCK', 'SHIT', 'DICK', 'PUSSY', 'WHORE', 'SLUT', 'NIGGER', 'FAGGOT',
   'RETARD', 'CUNT', 'BASTARD', 'PISS', 'COCK', 'TIT', 'BOOB', 'PORN', 'RAPE', 'NAZI',
+  'MEATED', 'SHILY', 'TRUELY', 'RUNNED', 'GOED', 'EATED', 'SITTED', 'WINNED',
 ]);
+
+// Function words and irregular adverbs a player may well type: accepted exactly as
+// spelled, with no morphological family grown around them (who never becomes whos).
+const DIRECT_WORDS = `too yet then here why how what who which whose whom especially than that
+  this with from they them their these those been were will would could should shall may might
+  must ought per via upon among within without across behind beyond plus except until since
+  though although because unless whereas however therefore meanwhile otherwise instead besides
+  moreover furthermore nevertheless nonetheless anyway anyhow somehow somewhere anywhere everywhere
+  nowhere someone anyone everyone nobody somebody anybody everybody everything something anything
+  nothing whatever whoever whenever wherever whichever thus hence henceforth thereby therein
+  thereof thereto hereby wherein whereby whereupon moreover nonetheless nevertheless`.split(/\s+/).filter(Boolean);
 
 /** Count the vowel letters in a lowercase word (doubling rules care about one-syllable words). */
 function vowelCount(word) {
@@ -401,7 +447,7 @@ function pluralForm(word) {
     return word + 'es';
   }
   // -f/-fe nouns that really pluralise to -ves (wolf -> wolves, knife -> knives).
-  if (/(wolf|leaf|life|wife|knife|loaf|shelf|calf|half|self|elf|thief)$/.test(word)) {
+  if (/(wolf|leaf|life|wife|knife|loaf|shelf|calf|half|self|elf|thief|scarf|dwarf|hoof|wharf)$/.test(word)) {
     return word.replace(/fe?$/, 'ves');
   }
   return word + 's';
@@ -446,11 +492,15 @@ function agentForm(word) {
   return word + 'er';
 }
 
-/** Adverb -ly with the usual spelling changes (quick -> quickly, gentle -> gently). */
+/** Adverb -ly with the usual spelling changes (quick -> quickly, gentle -> gently).
+ *  Short y-words keep the y (shy -> shyly, dry -> dryly); -ue drops its e (true -> truly);
+ *  -ll takes a bare -y (full -> fully, dull -> dully). */
 function lyForm(word) {
   if (word.endsWith('ic')) return word + 'ally';
-  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ily';
+  if (/[^aeiou]y$/.test(word)) return word.length <= 3 ? word + 'ly' : word.slice(0, -1) + 'ily';
   if (word.endsWith('le') && word.length > 3) return word.slice(0, -1) + 'y';
+  if (word.endsWith('ue')) return word.slice(0, -1) + 'ly';
+  if (word.endsWith('ll')) return word + 'y';
   return word + 'ly';
 }
 
@@ -546,7 +596,9 @@ const SUFFIX_FAMILIES = {
     careful hopeful useful thankful powerful beautiful dutiful merciful pitiful plentiful joyful
     playful peaceful restful skillful thoughtful wonderful youthful zestful cheerful delightful
     eager faithful fearful grateful harmful helpful painful sorrowful free lucky popular smart
-    nervous friendly important different famous delicious dangerous strong weak small short young`,
+    nervous friendly important different famous delicious dangerous strong weak small short young
+    warm cold hot cool wet dry high certain probable possible exact literal definite complete
+    perfect extreme incredible fortunate rare bare near week month year day fortunate`,
   able: `read wash accept use move change love like hate teach learn play watch listen speak write rely squeeze
     break take make see hear feel find keep bring think buy sell pay meet build send spend grow
     open close turn start stop help ask tell show live sit stand lose include continue set lead
@@ -625,11 +677,23 @@ const COMPARATIVE_ADJECTIVES = new Set(`small short young strong smart weak quic
   glad mad sorry lazy sunny rainy cloudy windy snowy foggy dusty pure sure true real fair just
   honest polite rude humble noble single double whole great`.split(/\s+/).filter(Boolean));
 
+// Strong verbs whose past tense English spells irregularly (run -> ran, go -> went):
+// their real pasts arrive as IRREGULARS bases, so the regular -ed rule must stay silent
+// for them or the forge would accept runned / goed / eated.
+const STRONG_PAST = new Set(`run go eat drink speak write teach catch buy think sleep keep
+  feel leave meet sit stand lose pay say hear build send win sell tell hold come give take
+  see break choose drive fall find get know grow wear bring spend begin sing ring swim
+  forget hide ride shake steal wake tear bear draw fly blow throw understand become
+  overcome arise awake bear beat bite bleed breed creep deal dream dwell feed fight flee
+  fling forbid freeze grind hang hurt kneel lead leap learn lend lie light mean seek sell
+  shine shoot shrink sink slide smell spell spill spin split spoil spread spring stick
+  sting strike swear sweep swell swing tread weep wind withdraw wring`.split(/\s+/).filter(Boolean));
+
 /** Every first-generation form one base word grows: the base plus its regular family. */
 function expandBase(word) {
   const forms = new Set();
   const add = (form) => {
-    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) forms.add(form);
+    if (form && form.length >= 3 && form.length <= 13 && /^[a-z]+$/.test(form)) forms.add(form);
   };
   add(word);
   if (isInflectedBase(word)) {
@@ -640,7 +704,7 @@ function expandBase(word) {
     return forms;
   }
   add(pluralForm(word));
-  add(pastForm(word));
+  if (!STRONG_PAST.has(word)) add(pastForm(word));
   add(ingForm(word));
   if (COMPARATIVE_ADJECTIVES.has(word) || inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4) {
     for (const form of comparativeForms(word)) add(form);
@@ -650,15 +714,17 @@ function expandBase(word) {
   return forms;
 }
 
-/** Second-generation forms: plurals of derived nouns, -ly of derived adjectives, un- forms. */
+/** Second-generation forms: plurals of derived nouns, -ly of derived adjectives and
+ *  -ing participles (surprising -> surprisingly), un- forms. */
 function expandDerived(forms) {
   const grown = new Set();
   const add = (form) => {
-    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) grown.add(form);
+    if (form && form.length >= 3 && form.length <= 13 && /^[a-z]+$/.test(form)) grown.add(form);
   };
   for (const form of forms) {
     if (/(er|ment|ness|ship|dom)$/.test(form)) add(pluralForm(form));
     if (/(ful|ous|ive|al)$/.test(form)) add(form + 'ly');
+    if (form.endsWith('ing') && form.length >= 6) add(form + 'ly');
     if (form.endsWith('ful')) add(form + 'ness');
     if (form.endsWith('able')) add('un' + form);
   }
@@ -687,7 +753,7 @@ const PREFIX_FAMILIES = {
 /** Add one curated prefix family: the prefixed base plus its -ed/-ing/-ly/-ness kin. */
 function addPrefixFamily(words, bases, prefix, familyText) {
   const add = (form) => {
-    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) {
+    if (form && form.length >= 3 && form.length <= 13 && /^[a-z]+$/.test(form)) {
       words.add(form.toUpperCase());
     }
   };
@@ -731,13 +797,15 @@ export const WORDS = (() => {
   for (const [prefix, family] of Object.entries(PREFIX_FAMILIES)) {
     addPrefixFamily(words, BASE_WORDS, prefix, family);
   }
+  for (const direct of DIRECT_WORDS) words.add(direct.toUpperCase());
   for (const blocked of BLOCKED) words.delete(blocked);
   return words;
 })();
 
 /** Words the forge can open a round (or a reforge) with: friendly lengths, common endings. */
 export const START_WORDS = [
-  'EMBER', 'ANVIL', 'FORGE', 'RIVER', 'EMBER', 'LANTERN', 'HARBOR', 'MEADOW', 'COPPER', 'SILVER',
-  'WILLOW', 'ORCHARD', 'THUNDER', 'CRYSTAL', 'VELVET', 'ANCHOR', 'EMBER', 'GARDEN', 'MARBLE', 'ROCKET',
+  'EMBER', 'ANVIL', 'FORGE', 'RIVER', 'LANTERN', 'HARBOR', 'MEADOW', 'COPPER', 'SILVER',
+  'WILLOW', 'ORCHARD', 'THUNDER', 'CRYSTAL', 'VELVET', 'ANCHOR', 'GARDEN', 'MARBLE', 'ROCKET',
   'SADDLE', 'TEMPLE', 'VOYAGE', 'WALNUT', 'ZEPHYR', 'CINDER', 'FALCON', 'GLACIER', 'HAMMER', 'ISLAND',
+  'CASTLE', 'BRIDGE', 'CANDLE', 'MIRROR', 'POCKET', 'VELVET', 'WINTER', 'SUMMER', 'AUTUMN',
 ].filter((w) => WORDS.has(w));
