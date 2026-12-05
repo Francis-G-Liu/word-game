@@ -1,0 +1,160 @@
+/* CHAINSMITH — forge styling: charcoal, ember amber, cream steel. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  background: radial-gradient(1200px 700px at 50% 18%, #2b2018 0%, #1a130e 55%, #120d0a 100%);
+  color: #f3e7d3;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 18px 12px 28px;
+}
+#app { width: min(1120px, 100%); }
+
+h1.logo {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 64px;
+  letter-spacing: 6px;
+  text-align: center;
+  color: #ffcf87;
+  text-shadow: 0 0 26px rgba(255, 150, 40, .45), 0 3px 0 #7a4a12;
+}
+.tagline { text-align: center; font-size: 19px; color: #d9c39a; margin: 4px 0 18px; }
+.tagline b { color: #ffb347; }
+
+.panel {
+  background: linear-gradient(180deg, #2e2318, #241a11);
+  border: 2px solid #6b4a22;
+  border-radius: 14px;
+  padding: 18px 22px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,200,120,.15);
+}
+.howto h2 { font-size: 21px; color: #ffcf87; letter-spacing: 1px; margin-bottom: 10px; }
+.howto li { font-size: 17.5px; line-height: 1.45; margin: 7px 0 7px 20px; }
+.howto .twist { color: #ffb347; font-weight: 700; }
+.howto .controls { margin-top: 12px; font-size: 15.5px; color: #cbb489; }
+.howto kbd {
+  background: #17100a; border: 1px solid #6b4a22; border-bottom-width: 3px;
+  border-radius: 5px; padding: 1px 7px; font-family: inherit; font-size: 14px; color: #ffcf87;
+}
+.example-chain { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+.example-chain .cap { font-size: 14px; color: #cbb489; width: 100%; }
+
+button {
+  font-family: inherit; cursor: pointer; border-radius: 10px;
+  border: 2px solid #8a5a1e; background: linear-gradient(180deg, #ffb347, #e07f1f);
+  color: #2a1802; font-weight: 800; font-size: 19px; padding: 12px 30px;
+  box-shadow: 0 4px 0 #7a4a12, 0 8px 18px rgba(0,0,0,.45);
+}
+button:hover { filter: brightness(1.07); }
+button:active { transform: translateY(2px); box-shadow: 0 2px 0 #7a4a12; }
+button.ghost {
+  background: #241a11; color: #ffcf87; border-color: #6b4a22;
+  box-shadow: 0 3px 0 #17100a; font-size: 15px; padding: 8px 16px;
+}
+button:disabled { opacity: .45; cursor: default; filter: none; }
+.start-row { text-align: center; margin-top: 20px; }
+.start-row .hintline { margin-top: 10px; font-size: 14px; color: #a98f63; }
+
+/* ---- letter tiles ---- */
+.tiles { display: flex; gap: 5px; flex-wrap: wrap; }
+.tile {
+  width: 46px; height: 52px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: Georgia, serif; font-weight: 700; font-size: 27px;
+  background: linear-gradient(180deg, #fdf3dd, #ecd9ae);
+  color: #3a2408; border: 2px solid #a97c2f;
+  box-shadow: 0 3px 0 #7a5a1e, inset 0 1px 0 #fff8;
+  position: relative; user-select: none;
+}
+.tile small {
+  position: absolute; right: 4px; bottom: 2px;
+  font-size: 11px; font-family: "Segoe UI", Arial, sans-serif; color: #8a6a2a;
+}
+.tile.link { background: linear-gradient(180deg, #ffd98a, #ffae3d); border-color: #c97b12;
+  box-shadow: 0 0 14px rgba(255,160,40,.75), 0 3px 0 #7a4a12; }
+.tile.empty { background: #1d150d; border: 2px dashed #6b4a22; color: #6b4a22; box-shadow: none; }
+.tile.rusted {
+  background: linear-gradient(180deg, #6e5a44, #4c3d2c); color: #b9a888;
+  border-color: #3a2d1e; text-decoration: line-through; box-shadow: none;
+}
+.tile.small { width: 34px; height: 38px; font-size: 20px; }
+.arrow { font-size: 30px; color: #ffb347; align-self: center; }
+
+/* ---- play screen ---- */
+.hud { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.hud .stat {
+  flex: 1 1 150px; background: #241a11; border: 2px solid #6b4a22; border-radius: 12px;
+  padding: 8px 14px; text-align: center;
+}
+.hud .stat .label { font-size: 12.5px; letter-spacing: 2px; color: #cbb489; }
+.hud .stat .value { font-size: 30px; font-weight: 800; color: #ffcf87; line-height: 1.1; }
+.hud .stat .sub { font-size: 13px; color: #a98f63; }
+.timebar { height: 14px; background: #17100a; border: 2px solid #6b4a22; border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.timebar .fill { height: 100%; background: linear-gradient(90deg, #e07f1f, #ffb347); transition: width .12s linear; }
+.timebar.low .fill { background: linear-gradient(90deg, #c0392b, #e67e22); }
+
+.forge-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 0; }
+.forge-row .who { font-size: 13px; letter-spacing: 2px; color: #cbb489; width: 100%; }
+.prompt-word { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.need-badge {
+  font-size: 16px; font-weight: 800; color: #2a1802; background: #ffb347;
+  border-radius: 20px; padding: 5px 14px; border: 2px solid #c97b12;
+}
+.need-badge.double { background: #ffd98a; box-shadow: 0 0 16px rgba(255,180,60,.8); }
+.input-tiles.shake { animation: shake .3s; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+.feedback { min-height: 30px; font-size: 18px; margin: 8px 0 2px; }
+.feedback.good { color: #9be15d; }
+.feedback.bad { color: #ff8a7a; }
+.feedback.info { color: #ffcf87; }
+.rustline { font-size: 15px; color: #cbb489; margin: 6px 0; }
+.rustline .rname { color: #ff9d5c; font-weight: 700; letter-spacing: 1px; }
+
+.play-grid { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; }
+@media (max-width: 820px) { .play-grid { grid-template-columns: 1fr; } }
+.history h3 { font-size: 15px; letter-spacing: 2px; color: #ffcf87; margin-bottom: 8px; }
+.history ol { list-style: none; }
+.history li {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-bottom: 1px solid #3a2a16; font-size: 16.5px;
+}
+.history li .pts { color: #9be15d; font-weight: 700; }
+.history li .dbl { color: #ffb347; font-size: 13px; }
+.history .none { color: #a98f63; font-size: 15px; }
+
+.keyboard { margin-top: 14px; display: flex; flex-direction: column; gap: 7px; align-items: center; }
+.krow { display: flex; gap: 7px; }
+.key {
+  width: 52px; height: 56px; border-radius: 9px; font-size: 21px; font-weight: 700;
+  background: linear-gradient(180deg, #3a2a16, #2a1d0f); color: #f3e7d3;
+  border: 2px solid #6b4a22; box-shadow: 0 3px 0 #17100a; padding: 0;
+}
+.key:hover { border-color: #ffb347; }
+.key.needed { border-color: #ffb347; color: #ffcf87; box-shadow: 0 0 10px rgba(255,160,40,.5), 0 3px 0 #17100a; }
+.key.rusted { background: #241c14; color: #7d6c52; text-decoration: line-through; border-color: #3a2d1e; box-shadow: none; }
+.key.wide { width: 110px; font-size: 16px; }
+.actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+/* ---- end screen ---- */
+.end-score { text-align: center; margin: 8px 0 4px; }
+.end-score .big { font-size: 76px; font-weight: 900; color: #ffcf87; text-shadow: 0 0 24px rgba(255,150,40,.4); line-height: 1; }
+.end-score .rank { font-family: Georgia, serif; font-size: 27px; color: #ffb347; margin-top: 6px; }
+.end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0; }
+.end-stats .stat { background: #241a11; border: 2px solid #6b4a22; border-radius: 12px; padding: 10px 14px; text-align: center; }
+.end-stats .label { font-size: 12.5px; letter-spacing: 2px; color: #cbb489; }
+.end-stats .value { font-size: 24px; font-weight: 800; color: #ffcf87; }
+.chain-recap { font-size: 17px; line-height: 1.9; word-break: break-word; }
+.chain-recap .w { background: #17100a; border: 1px solid #6b4a22; border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
+.chain-recap .w b { color: #ffb347; }
+.chain-recap .sep { color: #a98f63; }
+.footer-note { text-align: center; margin-top: 16px; font-size: 13.5px; color: #8a7550; }
+
+/* ---- live typing feedback (improvement iteration) ---- */
+.viability { min-height: 24px; font-size: 15.5px; margin: 2px 0 0; }
+.viability.ontrack { color: #b9d98a; }
+.viability.ready { color: #9be15d; font-weight: 700; }
+.viability.offtrack { color: #ff8a7a; }
+button.ready { box-shadow: 0 0 18px rgba(155, 225, 93, .65), 0 4px 0 #7a4a12; }
+.end-stats .value { font-size: 21px; overflow-wrap: anywhere; }
