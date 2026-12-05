@@ -11,6 +11,16 @@ export const TIME_PENALTY = 2;
 export const RUST_EVERY_SECONDS = 15;
 export const HINTS_PER_ROUND = 3;
 
+/** Encouragement lines as the chain grows, appended to the forged-word feedback. */
+export const MILESTONES = {
+  3: 'Chain of 3 — the forge is warming up!',
+  5: 'Chain of 5 — five links strong!',
+  8: 'Chain of 8 — the links are singing!',
+  10: 'Chain of 10 — a proper smithing run!',
+  15: 'Chain of 15 — the anvil rings!',
+  20: 'Chain of 20 — legendary forging!',
+};
+
 /** The three forge heats: round length and rust pace. Classic is the original 60-second round. */
 export const DIFFICULTIES = [
   { id: 'chill', label: 'Chill', seconds: 90, rustEvery: 20, blurb: '90s · rust every 20s' },
@@ -68,6 +78,8 @@ export function createGame(seed = 1, difficultyId = 'classic') {
     score: 0,
     timeLeft: difficulty.seconds,
     rustClock: 0,
+    rustCount: 0, // rust events so far this round (the first one waits out a grace period)
+    lastGain: null, // { points, word, doubled, seq } of the latest forged word, for the score popup
     currentWord: '',
     chainCount: 0, // accepted words in the current chain
     cleanStreak: 0, // accepted words since the last mistake (drives the multiplier)
@@ -109,6 +121,8 @@ export function startRound(state) {
   state.maxTime = difficulty.seconds + 15;
   state.rustEvery = difficulty.rustEvery;
   state.rustClock = 0;
+  state.rustCount = 0;
+  state.lastGain = null;
   state.chainCount = 0;
   state.cleanStreak = 0;
   state.bestStreak = 0;
@@ -195,9 +209,15 @@ export function submitCurrent(state) {
   state.linkFallback = false; // the fizzle, if any, belonged to the link just forged
   state.bestMultiplier = Math.max(state.bestMultiplier, scored.mult);
   state.input = '';
+  state.lastGain = {
+    points: scored.points, word: verdict.word, doubled: scored.doubled,
+    seq: (state.lastGain?.seq ?? 0) + 1,
+  };
+  const milestone = MILESTONES[state.chainCount];
   state.feedback = {
     kind: 'good',
-    text: `${verdict.word} forged! +${scored.points} pts (${scored.breakdown}) · +${TIME_PER_WORD}s`,
+    text: `${verdict.word} forged! +${scored.points} pts (${scored.breakdown}) · +${TIME_PER_WORD}s`
+      + (milestone ? ` · ${milestone}` : ''),
   };
   reforgeIfStuck(state);
 }
@@ -216,13 +236,22 @@ export function useHint(state) {
   state.feedback = { kind: 'info', text: `Hint (−${HINT_COST} pts): try ${maskHint(word)} — ${word.length} letters.` };
 }
 
+/** Seconds until the next rust falls. The first rust waits out a grace period
+ *  (rustEvery + 12s) so a first-time player forges several words and sees a real
+ *  chain before the letters start dying; later rusts fall at the heat's pace. */
+export function secondsToNextRust(state) {
+  const threshold = state.rustCount === 0 ? state.rustEvery + 12 : state.rustEvery;
+  return Math.max(0, threshold - state.rustClock);
+}
+
 /** Advance the clock by dt seconds: time drains, rust falls at the difficulty's pace. */
 export function tick(state, dt) {
   if (state.phase !== 'play') return;
   state.timeLeft -= dt;
   state.rustClock += dt;
-  while (state.rustClock >= state.rustEvery) {
-    state.rustClock -= state.rustEvery;
+  while (state.rustClock >= (state.rustCount === 0 ? state.rustEvery + 12 : state.rustEvery)) {
+    state.rustClock -= state.rustCount === 0 ? state.rustEvery + 12 : state.rustEvery;
+    state.rustCount += 1;
     const letter = applyRust(state);
     if (letter) {
       state.feedback = { kind: 'bad', text: `Rust creeps in — the letter ${letter} can no longer be used!` };

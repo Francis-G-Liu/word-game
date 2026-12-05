@@ -36,32 +36,68 @@ export function chainMultiplier(state) {
   return Math.min(3, 1 + state.cleanStreak * 0.1);
 }
 
+/** Two real words that could legally continue the chain right now, for teaching
+ *  feedback: a rejected player is shown a way forward, not just a wall.
+ *  Prefers authored base words of friendly length, shortest first. */
+export function exampleContinuations(state, count = 2) {
+  const options = continuations(state)
+    .filter((w) => w.length >= 4 && w.length <= 8)
+    .sort((a, b) => {
+      const baseA = BASE_WORDS.has(a.toLowerCase()) ? 0 : 1;
+      const baseB = BASE_WORDS.has(b.toLowerCase()) ? 0 : 1;
+      return baseA - baseB || a.length - b.length || a.localeCompare(b);
+    });
+  const picked = [];
+  for (const w of options) {
+    if (picked.length >= count) break;
+    if (!picked.some((p) => p.slice(0, 3) === w.slice(0, 3))) picked.push(w);
+  }
+  return picked;
+}
+
+/** A teaching tail for rejection messages: the needed start plus two live examples. */
+function tryHint(state) {
+  const prefix = requiredPrefix(state);
+  const examples = exampleContinuations(state);
+  const tail = examples.length ? ` — like ${examples.join(' or ')}` : '';
+  return `Try a word starting with ${prefix}${tail}.`;
+}
+
 /**
  * Judge one submitted word. Returns { ok, word, reason } where reason names the first
- * broken rule in plain words, so the feedback line can teach the rules as you play.
+ * broken rule in plain words AND points at a word that would work, so every rejection
+ * teaches the chain rule instead of just punishing a guess. A word that is the start
+ * of a real forge word gets near-miss encouragement rather than a flat refusal.
  */
 export function checkWord(state, raw) {
   const word = String(raw ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+  const prefix = requiredPrefix(state);
   if (word.length < MIN_WORD_LENGTH) {
-    return { ok: false, word, reason: `Too short — forge a word of ${MIN_WORD_LENGTH}+ letters.` };
+    return { ok: false, word, reason: `Too short — forge a word of ${MIN_WORD_LENGTH}+ letters. ${tryHint(state)}` };
   }
   if (word.length > MAX_WORD_LENGTH) {
-    return { ok: false, word, reason: `Too long — ${MAX_WORD_LENGTH} letters at most.` };
+    return { ok: false, word, reason: `Too long — ${MAX_WORD_LENGTH} letters at most. ${tryHint(state)}` };
   }
-  const prefix = requiredPrefix(state);
   if (!word.startsWith(prefix)) {
-    return { ok: false, word, reason: `Must start with ${prefix} — the end of ${state.currentWord}.` };
+    const need = prefix.length === 2
+      ? `this is a DOUBLE LINK: it must start with ${prefix}, the last two letters of ${state.currentWord}`
+      : `the chain needs a word starting with ${prefix}, the last letter of ${state.currentWord}`;
+    return { ok: false, word, reason: `${word} starts with ${word.slice(0, prefix.length)} — but ${need}. ${tryHint(state)}` };
   }
   for (const ch of word) {
     if (state.rusted.has(ch)) {
-      return { ok: false, word, reason: `The letter ${ch} has rusted away — it cannot be used.` };
+      return { ok: false, word, reason: `The letter ${ch} has rusted away, so ${word} cannot be forged. ${tryHint(state)}` };
     }
   }
   if (state.used.has(word)) {
-    return { ok: false, word, reason: `${word} is already in this chain — forge a fresh word.` };
+    return { ok: false, word, reason: `${word} is already in this chain — each word can be forged only once. ${tryHint(state)}` };
   }
   if (!WORDS.has(word)) {
-    return { ok: false, word, reason: `${word} is not in the forge dictionary.` };
+    const nearMiss = continuations(state).find((w) => w.startsWith(word));
+    if (nearMiss) {
+      return { ok: false, word, reason: `So close — ${word} is nearly there: keep typing toward ${nearMiss}, then press Enter.` };
+    }
+    return { ok: false, word, reason: `${word} is not in the forge dictionary. ${tryHint(state)}` };
   }
   return { ok: true, word, reason: '' };
 }

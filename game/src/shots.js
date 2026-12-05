@@ -27,22 +27,24 @@ export function stageShot(name, seed) {
   startRound(state);
   state.bestScore = name === 'end' ? 200 : 615; // the end scene then earns its NEW BEST badge
   if (name === 'play') {
-    // A round in progress: several forged words, two rust events, time partly spent,
-    // and the next word half-typed so the input tiles and link glow are visible.
-    for (let i = 0; i < 7 && forgeOne(state); i++) { /* forge the opening chain */ }
-    tick(state, 16); // first rust falls
+    // A round at its most readable moment: nine words forged (the 5th was a double
+    // link, visible in the chain), two rust events down, and the 10th word — another
+    // DOUBLE LINK — half-typed, so the badge, the two glowing link letters, the live
+    // typing feedback and the score popup all show in one frame.
+    for (let i = 0; i < 5 && forgeOne(state); i++) { /* forge through the first double link */ }
+    tick(state, 28); // first rust falls (after its grace period)
     for (let i = 0; i < 3 && forgeOne(state); i++) { /* keep forging through the rust */ }
-    tick(state, 15); // second rust falls
-    forgeOne(state);
+    tick(state, 16); // second rust falls
+    forgeOne(state); // ninth word: the next link is the double link again
     const next = findContinuation(state, state.rng);
-    state.input = next ? next.slice(0, Math.min(next.length - 1, requiredPrefix(state).length + 2)) : '';
+    state.input = next ? next.slice(0, Math.min(next.length - 1, requiredPrefix(state).length + 1)) : '';
     state.timeLeft = 34;
     return state;
   }
 
   // end: forge words and let the clock run out through the real tick path.
-  for (let i = 0; i < 14 && forgeOne(state); i++) {
-    tick(state, 6);
+  for (let i = 0; i < 16 && forgeOne(state); i++) {
+    tick(state, 5);
     if (state.phase !== 'play') break;
   }
   while (state.phase === 'play') tick(state, 5);

@@ -326,6 +326,41 @@ const EXTRA_CHUNKS = [
    hotel airport station theater cinema stadium playground park zoo farm field hill cliff cave stream
    pond puddle waterfall rainbow sunshine moonlight starlight earthquake hurricane volcano glacier
    canyon meadow harbor castle palace temple lighthouse iceberg snowflake raindrop thunderstorm`,
+  // v3: the everyday words a first-time player actually types — foods, animals, fantasy
+  // favourites, short verbs, numbers, colours, family — so real words stop bouncing off.
+  `pasta candy bacon ham pork shrimp crab taco burrito sushi ramen lettuce spinach pea almond
+   cashew hazelnut avocado coconut blackberry grapefruit tangerine apricot fig pickle mustard
+   ketchup mayonnaise vinegar dough crust milkshake smoothie cola soda cow sheep ant octopus
+   jellyfish starfish seahorse hippo rhino crocodile dinosaur unicorn mermaid wizard knight alien
+   vampire zombie superhero villain carnival vacation balloon bad bored see get let set cut made led
+   yes yeah okay wow yay hey bye thanks please sorry welcome congrats hello goodbye
+   one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen
+   seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred million
+   billion red blue green yellow orange purple pink brown black white gray grey gold silver bronze
+   mom dad mum grandma grandpa aunt uncle cousin nephew niece husband wife son daughter baby kid teen
+   ear eye nose mouth tooth tongue neck shoulder elbow wrist finger thumb toe knee ankle chest back
+   stomach brain bone blood skin hair face head hand foot leg arm heart
+   lucky familiar fortunate comfortable complete correct even finished grateful fair willing worthy
+   incomplete incorrect irregular importance difference popularity safety simplicity relation adult
+   parent widow priest dreamer creator believer cheer delight sorrow weight speech form mercy pity
+   small short young strong smart weak quick slow soft hard loud quiet clean dirty safe dangerous
+   delicious famous popular special different important nervous friendly brave simple
+   icecream popcorn cupcake brownie muffin donut bagel toast jam jelly peanut butter honey syrup
+   pancake waffle omelet sausage steak meatball spaghetti lasagna pizza burger fries nugget
+   kitten puppy bunny hamster goldfish parrot canary pigeon seagull pelican flamingo ostrich peacock
+   cheetah leopard jaguar panther lynx otter beaver raccoon skunk porcupine hedgehog squirrel chipmunk
+   moose buffalo bison camel llama alpaca donkey mule pony stallion mare foal lamb calf kid cub pup
+   tadpole caterpillar cocoon chrysalis dragonfly butterfly firefly ladybug grasshopper cricket
+   mantis beetle moth wasp hornet mosquito flea tick mite worm slug snail clam oyster mussel squid
+   stingray eel salmon trout tuna cod haddock herring sardine anchovy mackerel perch bass pike carp
+   wizard witch warlock sorcerer magician fairy elf dwarf goblin troll ogre giant cyclops minotaur
+   centaur griffin phoenix pegasus sphinx hydra kraken basilisk chimera valkyrie angel demon devil
+   ghost phantom specter spirit shadow wraith banshee poltergeist haunted spooky creepy eerie
+   castle dungeon tower moat drawbridge portcullis throne crown scepter orb chalice grail relic
+   scroll potion elixir spell curse charm amulet talisman rune glyph sigil ward hex jinx
+   sword shield spear axe mace bow arrow crossbow dagger lance halberd flail whip staff wand
+   armor helmet gauntlet greave pauldron chainmail platemail buckler targe kite
+   bravery cleanliness owner partner hike adjust mount estimate determine calculate comfortable`,
 ];
 
 // Irregular forms English spelling will not generate by rule: strong verbs, odd plurals,
@@ -337,7 +372,8 @@ const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given 
   forgotten hid hidden rode ridden shook shaken stole stolen woke woken tore torn bore born drew
   drawn flew flown blew blown threw thrown children men women feet teeth mice geese better best
   worse worst farther further less more most many much first second third once twice rebuilt reread
-  misled overcame beginning forgetting forgotten becoming welcomed unwelcome`;
+  misled overcame beginning forgetting forgotten becoming welcomed unwelcome made led fed bred wept
+  swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent`;
 
 // Words the forge never accepts, however they might be spelled: kept out of every generated form.
 const BLOCKED = new Set([
@@ -363,6 +399,10 @@ function pluralForm(word) {
   if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies';
   if (/(hero|potato|tomato|echo|volcano|tornado|mango|cargo|veto|torpedo|buffalo|domino|mosquito)$/.test(word)) {
     return word + 'es';
+  }
+  // -f/-fe nouns that really pluralise to -ves (wolf -> wolves, knife -> knives).
+  if (/(wolf|leaf|life|wife|knife|loaf|shelf|calf|half|self|elf|thief)$/.test(word)) {
+    return word.replace(/fe?$/, 'ves');
   }
   return word + 's';
 }
@@ -395,8 +435,12 @@ function comparativeForms(word) {
   return [word + 'er', word + 'est'];
 }
 
-/** Agent -er for verbs (teach -> teacher, run -> runner, squeeze -> squeezer). */
+/** Agent -er for verbs (teach -> teacher, run -> runner, squeeze -> squeezer),
+ *  with the -or spelling English wants after -ate and a few Latin stems
+ *  (create -> creator, edit -> editor, act -> actor). */
 function agentForm(word) {
+  if (word.endsWith('ate')) return word.slice(0, -1) + 'or';
+  if (['edit', 'visit', 'act', 'invent', 'direct', 'conduct', 'instruct'].includes(word)) return word + 'or';
   if (word.endsWith('e')) return word + 'r';
   if (doublesFinal(word)) return word + word[word.length - 1] + 'er';
   return word + 'er';
@@ -410,9 +454,14 @@ function lyForm(word) {
   return word + 'ly';
 }
 
-/** Noun -ness (happy -> happiness, kind -> kindness). */
+/** Noun -ness (happy -> happiness, kind -> kindness; short y-words keep the y: dryness). */
 function nessForm(word) {
-  return /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'iness' : word + 'ness';
+  return /[^aeiou]y$/.test(word) && word.length >= 4 ? word.slice(0, -1) + 'iness' : word + 'ness';
+}
+
+/** Adjective -less (mercy -> merciless, pity -> pitiless, care -> careless). */
+function lessForm(word) {
+  return /[^aeiou]y$/.test(word) && word.length >= 4 ? word.slice(0, -1) + 'iless' : word + 'less';
 }
 
 /** Adjective -ful (beauty -> beautiful, care -> careful). */
@@ -420,11 +469,13 @@ function fulForm(word) {
   return /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'iful' : word + 'ful';
 }
 
-/** Adjective -able, keeping both spellings where English allows both (usable / useable). */
+/** Adjective -able, keeping both spellings where English allows both (usable / useable),
+ *  and the doubled-consonant spelling where English wants it (stoppable, cuttable). */
 function ableForms(word) {
   const forms = [word + 'able'];
   if (word.endsWith('e')) forms.push(word.slice(0, -1) + 'able');
   if (/[^aeiou]y$/.test(word)) forms.push(word.slice(0, -1) + 'iable');
+  if (doublesFinal(word)) forms.push(word + word[word.length - 1] + 'able');
   return forms;
 }
 
@@ -482,7 +533,9 @@ const SUFFIX_FAMILIES = {
     smooth sharp sweet sour bitter salty spicy fresh stale ripe tender fluffy fuzzy shiny good great lonely lovely lively ugly
     bad aware awake alive alone apart asleep awake careful cheerful delightful eager faithful fearful
     grateful harmful helpful hopeful joyful merciful painful peaceful pitiful playful plentiful
-    powerful restful skillful sorrowful thankful thoughtful useful wonderful youthful zestful`,
+    powerful restful skillful sorrowful thankful thoughtful useful wonderful youthful zestful
+    smart nervous friendly lucky free important different special famous popular delicious hot cold
+    warm cool wet dry loud quiet dangerous small short young quick slow`,
   ly: `quick slow hard soft loud quiet bright dark clear clean pure sure safe true real fair just
     honest polite rude proud shy brave calm gentle humble noble simple single double whole full
     empty heavy light thick thin wide narrow deep shallow steep flat rough smooth sharp sweet sour
@@ -492,7 +545,8 @@ const SUFFIX_FAMILIES = {
     special central natural national personal seasonal regional cultural musical logical magical
     careful hopeful useful thankful powerful beautiful dutiful merciful pitiful plentiful joyful
     playful peaceful restful skillful thoughtful wonderful youthful zestful cheerful delightful
-    eager faithful fearful grateful harmful helpful painful sorrowful`,
+    eager faithful fearful grateful harmful helpful painful sorrowful free lucky popular smart
+    nervous friendly important different famous delicious dangerous strong weak small short young`,
   able: `read wash accept use move change love like hate teach learn play watch listen speak write rely squeeze
     break take make see hear feel find keep bring think buy sell pay meet build send spend grow
     open close turn start stop help ask tell show live sit stand lose include continue set lead
@@ -502,7 +556,9 @@ const SUFFIX_FAMILIES = {
     repair repeat return review roll run send set show sign state stop take teach tell test think
     tie touch train view visit wait walk wash watch wrap work enjoy employ manage measure settle
     state treat argue assign attach engage excite measure settle state depart invest punish amuse
-    equip refine require retire adjust advertise amaze achieve assess entertain establish govern`,
+    equip refine require retire adjust advertise amaze achieve assess entertain establish govern
+    understand consider remember win cut stop sit set hike swim see get let put run dream believe
+    lead rule follow edit visit act invent direct`,
   al: `nature music origin center nation person season region culture logic magic`,
   ous: `danger fame mountain adventure courage joy glory vigor humor mystery victory nerve envy`,
   ive: `act create attract invent explode extend defend offend pretend intend collect connect
@@ -513,7 +569,8 @@ const SUFFIX_FAMILIES = {
     fruit heart law life limit meaning mercy motion noise peer pity power sense shame sleep speech
     spot stain taste thought time tire touch use voice waste weight worth`,
   ish: `child fool self boy girl man woman baby book`,
-  ship: `friend leader member partner owner author citizen scholar champion`,
+  ship: `friend leader member partner owner author citizen scholar champion relation`,
+  hood: `child mother father brother sister neighbor adult parent baby widow priest knight`,
   dom: `king free wise bore martyr star`,
   y: `rain snow sun wind cloud dirt sleep health wealth stealth luck mud dust rust sand rock stone
     ice smoke fog mist dew frost storm thunder`,
@@ -542,7 +599,7 @@ function addCuratedSuffixes(word, add) {
   if (inFamily('ness', word)) add(nessForm(word));
   if (inFamily('ment', word)) add(word + 'ment');
   if (inFamily('ful', word)) add(fulForm(word));
-  if (inFamily('less', word)) add(word + 'less');
+  if (inFamily('less', word)) add(lessForm(word));
   if (inFamily('able', word)) for (const form of ableForms(word)) add(form);
   if (inFamily('al', word)) for (const form of alForms(word)) add(form);
   if (inFamily('ous', word)) for (const form of ousForms(word)) add(form);
@@ -550,9 +607,23 @@ function addCuratedSuffixes(word, add) {
   if (inFamily('y', word)) add(yForm(word));
   if (inFamily('ish', word)) add(word + 'ish');
   if (inFamily('ship', word)) add(word + 'ship');
+  if (inFamily('hood', word)) add(word + 'hood');
   if (inFamily('dom', word)) add(domForm(word));
   if (inFamily('en', word)) add(enForm(word));
 }
+
+// Adjectives that really take -er/-est, so smaller / younger / strongest forge
+// without the forge inventing comparatives for nouns.
+const COMPARATIVE_ADJECTIVES = new Set(`small short young strong smart weak quick slow soft hard
+  loud quiet clean dirty safe dangerous delicious famous popular special different important
+  nervous friendly brave simple lucky free easy busy ready happy sad angry tired hungry thirsty
+  sick healthy fast big tall long old new good bad great awesome amazing terrible wonderful
+  beautiful pretty ugly funny serious kind silly crazy calm excited surprised bored interested
+  worried proud shy lonely helpful careful hot cold warm cool wet dry smooth rough bright dark
+  light heavy empty full narrow wide thick thin deep shallow steep flat round square sharp
+  straight sweet sour bitter salty spicy fresh stale ripe tender fluffy fuzzy shiny rich poor
+  glad mad sorry lazy sunny rainy cloudy windy snowy foggy dusty pure sure true real fair just
+  honest polite rude humble noble single double whole great`.split(/\s+/).filter(Boolean));
 
 /** Every first-generation form one base word grows: the base plus its regular family. */
 function expandBase(word) {
@@ -571,7 +642,7 @@ function expandBase(word) {
   add(pluralForm(word));
   add(pastForm(word));
   add(ingForm(word));
-  if (inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4) {
+  if (COMPARATIVE_ADJECTIVES.has(word) || inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4) {
     for (const form of comparativeForms(word)) add(form);
   }
   if (inFamily('able', word)) add(agentForm(word));

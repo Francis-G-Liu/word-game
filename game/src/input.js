@@ -3,7 +3,7 @@
 // The on-screen keyboard and buttons do the same for mouse and touch players.
 
 import { startRound, submitCurrent, useHint, endRound, setDifficulty, shareLine, DIFFICULTIES } from './state.js';
-import { MAX_WORD_LENGTH } from './rules.js';
+import { MAX_WORD_LENGTH, requiredPrefix } from './rules.js';
 
 function pressLetter(state, letter, rerender) {
   if (state.phase !== 'play') return;
@@ -91,6 +91,10 @@ export function attachInput(state, root, rerender) {
     } else if (el.dataset.difficulty) {
       if (state.phase !== 'play') { setDifficulty(state, el.dataset.difficulty); rerender(); }
     } else if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state); rerender(); }
+    else if (el.id === 'fill-prefix-btn') {
+      // Mouse affordance: one click drops the required starting letters into the input.
+      if (state.phase === 'play') { state.input = requiredPrefix(state); state.shake = false; rerender(); }
+    }
     else if (el.id === 'forge-btn') pressEnter(state, rerender);
     else if (el.id === 'hint-btn') { useHint(state); rerender(); }
     else if (el.id === 'giveup-btn') { endRound(state); rerender(); }

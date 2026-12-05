@@ -6,7 +6,7 @@ import {
   requiredPrefix, isDoubleLinkNext, isDoubleLinkActive, wordsUntilDoubleLink,
   chainMultiplier, HINT_COST, inputOnTrack, inputIsForgeable, DOUBLE_LINK_EVERY,
 } from './rules.js';
-import { rankTitle, roundStats, shareLine, DIFFICULTIES, difficultyById } from './state.js';
+import { rankTitle, roundStats, shareLine, DIFFICULTIES, difficultyById, secondsToNextRust } from './state.js';
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,11 +56,12 @@ function renderTitle(state) {
       <div class="step"><b>2</b><span>Type a word that <em>starts with it</em></span></div>
       <div class="step"><b>3</b><span>Press <em>Enter</em> to forge it: points + 2 seconds</span></div>
     </div>
-    <div class="example-chain"><span class="cap">An example chain — the glowing letter ends one word and starts the next:</span>${exampleHtml}</div>
+    <div class="example-chain"><span class="cap">An example chain — the glowing letter ends one word and starts the next (EMBER ends in <b>R</b>, so RIVER starts with <b>R</b>):</span>${exampleHtml}<span class="double-chip">5th word = DOUBLE LINK ×2</span></div>
+    <div class="score-strip"><span>⏱ <b>60 seconds</b> a round</span><span>⚒ each word <b>+2s</b></span><span>🔢 letter points × streak (up to <b>×3</b>)</span><span>📏 long words <b>+10 / +25</b></span><span>✗ a rejected word <b>−2s</b></span></div>
     <ul>
       <li><span class="twist">Double links:</span> every 5th word must start with the last <b>TWO</b> letters and scores <b>double</b> — ${wordTiles('TEMPLE', 2, true)} <span class="arrow">→</span> ${wordTilesHeadLink('LEMON')}. If no word can make a double link, it fizzles to a single link.</li>
-      <li><span class="twist">Beware the rust:</span> at the heat's pace one letter <b>rusts away</b> and can never be used again this round. Watch the streak: clean links raise your multiplier up to ×3; a rejected word costs −2s and breaks it.</li>
-      <li>The forge dictionary accepts <b>${dictionarySize} common English words</b> — plurals, -ing, -ed, -ly and friends included — 3+ letters, not already used. As you type, the forge tells you live whether your word is <b>on track</b>, and glows when it is ready to forge.</li>
+      <li><span class="twist">Beware the rust:</span> at the heat's pace one letter <b>rusts away</b> ${tile('X', 'rusted', true)} and can never be used again this round — the first rust waits, so forge your opening chain in peace. Watch the streak: clean links raise your multiplier up to ×3; a rejected word costs −2s and breaks it.</li>
+      <li>The forge dictionary accepts <b>${dictionarySize} common English words</b> — plurals, -ing, -ed, -ly and friends included — 3+ letters, not already used. As you type, the forge tells you live whether your word is <b>on track</b>, and glows when it is ready to forge. A rejected word always says why — and names a word that would work.</li>
     </ul>
     <p class="controls">Controls: type letters or tap the on-screen keyboard · <kbd>Enter</kbd> forge the word · <kbd>Backspace</kbd> undo a letter · <kbd>Esc</kbd> clear · Hint button reveals a word for ${HINT_COST} pts.</p>
   </section>
@@ -91,14 +92,23 @@ function renderKeyboard(state) {
     </div></div>`;
 }
 
-/** The typed word as tiles, padded with empty slots up to the required prefix length. */
+/** The typed word as tiles, padded with empty slots up to the required prefix length.
+ *  An empty input shows a pulsing caret tile so the typing spot is obvious at a glance. */
 function renderInputTiles(state) {
   const prefix = requiredPrefix(state);
   const typed = state.input.split('').map((ch, i) =>
     tile(ch, i < prefix.length ? 'link' : '')).join('');
   const empties = Array.from({ length: Math.max(0, prefix.length - state.input.length) },
-    () => '<span class="tile empty">·</span>').join('');
-  return `<span class="tiles input-tiles${state.shake ? ' shake' : ''}">${typed}${empties}</span>`;
+    (_, i) => `<span class="tile empty${!state.input && i === 0 ? ' caret' : ''}">${!state.input && i === 0 ? '▏' : '·'}</span>`).join('');
+  const caret = state.input ? '<span class="tile empty caret">▏</span>' : '';
+  return `<span class="tiles input-tiles${state.shake ? ' shake' : ''}">${typed}${empties}${caret}</span>`;
+}
+
+/** The floating +points chip beside the score, replaying its pop on every forged word. */
+function renderGainChip(state) {
+  const gain = state.lastGain;
+  if (!gain) return '';
+  return `<span class="gain-chip${gain.doubled ? ' double' : ''}" data-seq="${gain.seq}">+${gain.points}${gain.doubled ? ' ×2' : ''}</span>`;
 }
 
 /** Live typing feedback line: on-track / ready-to-forge / dead-end, updated every keystroke. */
@@ -142,13 +152,17 @@ function renderPlay(state) {
     : state.linkFallback
       ? `double link fizzled — start with ${prefix}`
       : `start with ${prefix}`;
+  const rustIn = Math.ceil(secondsToNextRust(state));
+  const rustNote = state.rustCount === 0
+    ? `first rust in ~${rustIn}s — forge in peace`
+    : `next rust in ~${rustIn}s`;
   const history = state.history.length
     ? `<ol>${[...state.history].reverse().slice(0, 9).map((h) =>
       `<li><span>${esc(h.word)}${h.doubled ? ' <span class="dbl">double link</span>' : ''}</span><span class="pts">+${h.points}</span></li>`).join('')}</ol>`
     : '<p class="none">No words forged yet — your chain starts now.</p>';
   return `
   <div class="hud">
-    <div class="stat"><div class="label">SCORE</div><div class="value">${state.score}</div><div class="sub">${state.bestScore > 0 ? `best ${state.bestScore}` : 'no best yet'}</div></div>
+    <div class="stat score-stat"><div class="label">SCORE</div><div class="value">${state.score}${renderGainChip(state)}</div><div class="sub">${state.bestScore > 0 ? `best ${state.bestScore}` : 'no best yet'}</div></div>
     <div class="stat"><div class="label">TIME</div><div class="value" id="time-value">${Math.ceil(state.timeLeft)}s</div><div class="sub">+2s per word</div></div>
     <div class="stat"><div class="label">STREAK</div><div class="value">${state.cleanStreak >= 5 ? '🔥 ' : ''}${state.cleanStreak}</div><div class="sub">chain ×${mult.toFixed(1)} · best ${state.bestStreak}</div></div>
     <div class="stat"><div class="label">CHAIN</div><div class="value">${state.history.length}</div><div class="sub">words forged</div></div>
@@ -159,13 +173,13 @@ function renderPlay(state) {
     <section class="panel">
       <div class="forge-row"><span class="who">CURRENT WORD — THE NEXT WORD MUST START WITH ITS GLOWING END</span>
         <span class="prompt-word">${wordTiles(state.currentWord, prefix.length)}
-        <span class="need-badge${doubled ? ' double' : ''}">${badge}</span></span>
+        <button type="button" class="need-badge${doubled ? ' double' : ''}" id="fill-prefix-btn" title="Fill in the starting letters">${badge} ⤵</button></span>
         ${renderDoublePips(state)}
       </div>
-      <div class="forge-row"><span class="who">YOUR WORD</span>${renderInputTiles(state)}</div>
+      <div class="forge-row"><span class="who">YOUR WORD — TYPE, OR TAP THE KEYS BELOW</span>${renderInputTiles(state)}</div>
       ${renderViability(state)}
       <p class="feedback ${state.feedback.kind}">${esc(state.feedback.text)}</p>
-      <p class="rustline">Rusted letters: <span class="rname">${esc(rustedList)}</span> — words using them are rejected.</p>
+      <p class="rustline">Rusted letters: <span class="rname">${esc(rustedList)}</span> — words using them are rejected. <span class="rust-next" id="rust-next">${rustNote}</span></p>
       ${renderKeyboard(state)}
       <div class="actions">
         <button type="button" id="forge-btn" class="${inputIsForgeable(state) ? 'ready' : ''}">⚒ Forge Word</button>
@@ -232,4 +246,11 @@ export function renderClock(state, root) {
   if (value) value.textContent = `${Math.ceil(state.timeLeft)}s`;
   const bar = root.querySelector('.timebar');
   if (bar) bar.classList.toggle('low', state.timeLeft <= 12);
+  const rustNext = root.querySelector('#rust-next');
+  if (rustNext) {
+    const rustIn = Math.ceil(secondsToNextRust(state));
+    rustNext.textContent = state.rustCount === 0
+      ? `first rust in ~${rustIn}s — forge in peace`
+      : `next rust in ~${rustIn}s`;
+  }
 }
