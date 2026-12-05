@@ -393,6 +393,12 @@ const EXTRA_CHUNKS = [
    foundry smithy forge kiln furnace crucible bellows anvil hammer tongs quench
    ingot billet bloom slab ingot cast mold mould die stamp press lathe mill drill
    grinder polisher buffer sander planer jointer router shaper mortiser tenoner`,
+  // v5: the last everyday gaps a 1,300-word probe caught — civic words a player
+  // reaches for mid-chain (court, goal, site, official) and their kin.
+  `career despite district dollar drug economy edition official site activity court
+   practice opportunity population medical defense security officer behavior goal foreign
+   cling dig rise bind wind grind sting swing become bite bleed flee fight hang light
+   shoot sink slide stick strike swear wring`,
 ];
 
 // Irregular forms English spelling will not generate by rule: strong verbs, odd plurals,
@@ -405,7 +411,9 @@ const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given 
   drawn flew flown blew blown threw thrown children men women feet teeth mice geese better best
   worse worst farther further less more most many much first second third once twice rebuilt reread
   misled overcame beginning forgetting forgotten becoming welcomed unwelcome made led fed bred wept
-  swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent`;
+  swept crept leapt dreamt burnt learnt spelt spilt dealt dwelt knelt meant bent lent
+  became beaten bitten bled dug fought fled hung lit risen shone shot sank slid stuck struck
+  swore wrung clung stung swung bound wound`;
 
 // Words the forge never accepts, however they might be spelled: kept out of every generated form.
 // MEATED/SHILY/TRUELY are morphology accidents (meat is no verb; shy keeps its y; true drops
@@ -687,7 +695,7 @@ const STRONG_PAST = new Set(`run go eat drink speak write teach catch buy think 
   overcome arise awake bear beat bite bleed breed creep deal dream dwell feed fight flee
   fling forbid freeze grind hang hurt kneel lead leap learn lend lie light mean seek sell
   shine shoot shrink sink slide smell spell spill spin split spoil spread spring stick
-  sting strike swear sweep swell swing tread weep wind withdraw wring`.split(/\s+/).filter(Boolean));
+  sting strike swear sweep swell swing tread weep wind withdraw wring cling dig rise`.split(/\s+/).filter(Boolean));
 
 /** Every first-generation form one base word grows: the base plus its regular family. */
 function expandBase(word) {
