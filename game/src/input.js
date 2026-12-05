@@ -2,7 +2,7 @@
 // Typing letters builds the word, Enter forges it, Backspace undoes a letter, Esc clears.
 // The on-screen keyboard and buttons do the same for mouse and touch players.
 
-import { startRound, submitCurrent, useHint, endRound } from './state.js';
+import { startRound, submitCurrent, useHint, endRound, setDifficulty, shareLine, DIFFICULTIES } from './state.js';
 import { MAX_WORD_LENGTH } from './rules.js';
 
 function pressLetter(state, letter, rerender) {
@@ -34,13 +34,46 @@ function pressEnter(state, rerender) {
   rerender();
 }
 
+/** Copy the end-screen share line: the async clipboard first, a hidden textarea as fallback. */
+function copyShareLine(state, rerender) {
+  const text = shareLine(state);
+  const done = () => { state.copied = true; rerender(); };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  } catch {
+    /* the share line stays on screen for a manual copy */
+  }
+  done();
+}
+
 /** Attach all input listeners. `rerender` redraws the current screen after a change. */
 export function attachInput(state, root, rerender) {
   document.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key;
+    // Space never types and never re-triggers a clicked button: focus stays with the forge.
+    if (key === ' ') { event.preventDefault(); return; }
     if (key === 'Enter') { event.preventDefault(); pressEnter(state, rerender); return; }
-    if (state.phase !== 'play') return;
+    if (state.phase !== 'play') {
+      const pick = DIFFICULTIES[['1', '2', '3'].indexOf(key)];
+      if (pick) { setDifficulty(state, pick.id); rerender(); }
+      return;
+    }
     if (key === 'Backspace') { event.preventDefault(); pressBack(state, rerender); return; }
     if (key === 'Escape') { state.input = ''; state.shake = false; rerender(); return; }
     if (/^[a-zA-Z]$/.test(key)) pressLetter(state, key.toUpperCase(), rerender);
@@ -55,11 +88,15 @@ export function attachInput(state, root, rerender) {
       else if (k === 'CLEAR') { state.input = ''; state.shake = false; rerender(); }
       else if (k === 'ENTER') pressEnter(state, rerender);
       else pressLetter(state, k, rerender);
-      return;
-    }
-    if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state); rerender(); }
+    } else if (el.dataset.difficulty) {
+      if (state.phase !== 'play') { setDifficulty(state, el.dataset.difficulty); rerender(); }
+    } else if (el.id === 'start-btn' || el.id === 'again-btn') { startRound(state); rerender(); }
     else if (el.id === 'forge-btn') pressEnter(state, rerender);
     else if (el.id === 'hint-btn') { useHint(state); rerender(); }
     else if (el.id === 'giveup-btn') { endRound(state); rerender(); }
+    else if (el.id === 'copy-btn') copyShareLine(state, rerender);
+    // Hand focus straight back to the keyboard: a focused button would eat the next
+    // Enter or Space press, and typing must never be lost mid-round.
+    el.blur?.();
   });
 }

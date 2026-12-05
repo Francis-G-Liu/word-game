@@ -1,7 +1,7 @@
 // rules.js — CHAINSMITH's word rules: what counts as a valid link, and what it scores.
 // Pure functions over the game state; state.js owns the clock and the score bookkeeping.
 
-import { WORDS, letterValueSum } from './words.js';
+import { WORDS, BASE_WORDS, letterValueSum } from './words.js';
 
 export const MIN_WORD_LENGTH = 3;
 export const MAX_WORD_LENGTH = 11;
@@ -9,15 +9,26 @@ export const DOUBLE_LINK_EVERY = 5; // every 5th accepted word must start with t
 export const HINT_COST = 15;
 
 /** The letters the next word must start with: the last letter of the current word,
- *  or its last two letters when the next link is a double link. */
+ *  or its last two letters when the next link is a double link. A double link that no
+ *  dictionary word can make (a chain ending in NG, say) fizzles to a single link. */
 export function requiredPrefix(state) {
   const word = state.currentWord;
-  return isDoubleLinkNext(state) ? word.slice(-2) : word.slice(-1);
+  return isDoubleLinkActive(state) ? word.slice(-2) : word.slice(-1);
 }
 
 /** True when the next accepted word will be a double link (the 5th, 10th, ... of the chain). */
 export function isDoubleLinkNext(state) {
   return state.chainCount > 0 && (state.chainCount + 1) % DOUBLE_LINK_EVERY === 0;
+}
+
+/** True when the double link is really in force: due next, and not fizzled to a single link. */
+export function isDoubleLinkActive(state) {
+  return isDoubleLinkNext(state) && !state.linkFallback;
+}
+
+/** How many more forged words until the next double link lands (1 means the next word). */
+export function wordsUntilDoubleLink(state) {
+  return DOUBLE_LINK_EVERY - (state.chainCount % DOUBLE_LINK_EVERY);
 }
 
 /** Chain multiplier: +0.1 per consecutive clean link, capped at x3. */
@@ -60,7 +71,7 @@ export function checkWord(state, raw) {
 export function scoreWord(state, word) {
   const base = letterValueSum(word);
   const mult = chainMultiplier(state);
-  const doubled = isDoubleLinkNext(state);
+  const doubled = isDoubleLinkActive(state);
   const lengthBonus = word.length >= 9 ? 25 : word.length >= 7 ? 10 : 0;
   const points = Math.round(base * mult) + (doubled ? base : 0) + lengthBonus;
   const parts = [`letters ${base}`, `chain x${mult.toFixed(1)}`];
@@ -69,12 +80,22 @@ export function scoreWord(state, word) {
   return { points, base, mult, doubled, lengthBonus, breakdown: parts.join(' · ') };
 }
 
+// The dictionary indexed by its one- and two-letter prefixes, built once at load:
+// continuations() then scans one prefix bucket instead of all 24,000 words per keystroke.
+const PREFIX_INDEX = new Map();
+for (const word of WORDS) {
+  for (const length of [1, 2]) {
+    const key = word.slice(0, length);
+    if (!PREFIX_INDEX.has(key)) PREFIX_INDEX.set(key, []);
+    PREFIX_INDEX.get(key).push(word);
+  }
+}
+
 /** Every dictionary word that could legally continue the chain right now. */
 export function continuations(state) {
-  const prefix = requiredPrefix(state);
+  const pool = PREFIX_INDEX.get(requiredPrefix(state)) ?? [];
   const found = [];
-  for (const word of WORDS) {
-    if (!word.startsWith(prefix)) continue;
+  for (const word of pool) {
     if (state.used.has(word)) continue;
     let clean = true;
     for (const ch of word) if (state.rusted.has(ch)) { clean = false; break; }
@@ -84,13 +105,16 @@ export function continuations(state) {
 }
 
 /** Pick one legal continuation with the game's seeded RNG (hints, reforge checks, shot staging).
- *  Prefers longer words: samples a few and keeps the longest, so hints feel generous. */
+ *  Prefers authored base words over derived forms, then longer words, so hints and the
+ *  screenshot autopilot deal in real vocabulary (TEACHER, not RERETURNING). */
 export function findContinuation(state, rng) {
   const options = continuations(state);
   if (options.length === 0) return null;
-  let best = options[Math.floor(rng() * options.length)];
+  const baseOptions = options.filter((word) => BASE_WORDS.has(word.toLowerCase()));
+  const pool = baseOptions.length > 0 ? baseOptions : options;
+  let best = pool[Math.floor(rng() * pool.length)];
   for (let i = 0; i < 5; i++) {
-    const pick = options[Math.floor(rng() * options.length)];
+    const pick = pool[Math.floor(rng() * pool.length)];
     if (pick.length > best.length) best = pick;
   }
   return best;

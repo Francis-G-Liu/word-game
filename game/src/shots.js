@@ -18,9 +18,14 @@ function forgeOne(state) {
 /** Stage the named scene and return its frozen state. Unknown names stage the title. */
 export function stageShot(name, seed) {
   const state = createGame(seed);
-  if (name !== 'play' && name !== 'end') return state; // title / how-to screen
+  if (name !== 'play' && name !== 'end') {
+    // Title / how-to screen, with a remembered best score a returning player would carry.
+    state.bestScore = 615;
+    return state;
+  }
 
   startRound(state);
+  state.bestScore = name === 'end' ? 200 : 615; // the end scene then earns its NEW BEST badge
   if (name === 'play') {
     // A round in progress: several forged words, two rust events, time partly spent,
     // and the next word half-typed so the input tiles and link glow are visible.

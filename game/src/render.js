@@ -1,9 +1,12 @@
 // render.js — draws CHAINSMITH's three screens (title/how-to, play, end) as DOM.
 // Letters are tiles with their point values; the link letters glow; rusted letters corrode.
 
-import { LETTER_VALUES } from './words.js';
-import { requiredPrefix, isDoubleLinkNext, chainMultiplier, HINT_COST, inputOnTrack, inputIsForgeable } from './rules.js';
-import { rankTitle, roundStats, MAX_TIME } from './state.js';
+import { LETTER_VALUES, WORDS } from './words.js';
+import {
+  requiredPrefix, isDoubleLinkNext, isDoubleLinkActive, wordsUntilDoubleLink,
+  chainMultiplier, HINT_COST, inputOnTrack, inputIsForgeable, DOUBLE_LINK_EVERY,
+} from './rules.js';
+import { rankTitle, roundStats, shareLine, DIFFICULTIES, difficultyById } from './state.js';
 
 function esc(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,28 +24,51 @@ function wordTiles(word, linkCount = 0, small = false) {
     tile(ch, i >= word.length - linkCount ? 'link' : '', small)).join('')}</span>`;
 }
 
+/** The difficulty selector: three heats, the chosen one lit. Keys 1/2/3 pick too. */
+function renderDifficultyRow(state) {
+  const buttons = DIFFICULTIES.map((d, i) =>
+    `<button type="button" class="diff-btn${state.difficultyId === d.id ? ' selected' : ''}" data-difficulty="${d.id}"><b>${i + 1} · ${d.label}</b><span>${d.blurb}</span></button>`).join('');
+  return `<div class="difficulty-row" role="group" aria-label="Difficulty">${buttons}</div>`;
+}
+
+/** A word whose first two letters glow: the receiving end of a double link (LEMON after TEMPLE). */
+function wordTilesHeadLink(word) {
+  return `<span class="tiles">${word.split('').map((ch, i) =>
+    tile(ch, i < 2 ? 'link' : '', true)).join('')}</span>`;
+}
+
 function renderTitle(state) {
   const example = ['EMBER', 'RIVER', 'ROCKET', 'TEMPLE'];
   const exampleHtml = example.map((w, i) =>
     `${i ? '<span class="arrow">→</span>' : ''}${wordTiles(w, 1, true)}`).join('');
+  const difficulty = difficultyById(state.difficultyId);
+  const dictionarySize = `${(Math.floor(WORDS.size / 1000) * 1000).toLocaleString('en-US')}+`;
+  const bestLine = state.bestScore > 0
+    ? `<p class="best-line">🏆 Your best ${difficulty.label} score: <b>${state.bestScore}</b> — beat it?</p>`
+    : `<p class="best-line">No best score yet on ${difficulty.label} — set one this round.</p>`;
   return `
   <h1 class="logo">CHAINSMITH</h1>
   <p class="tagline">Forge a <b>chain of words</b> before the rust eats your letters.</p>
   <section class="panel howto">
-    <h2>HOW TO PLAY</h2>
-    <ul>
-      <li><b>Forge a chain:</b> each new word must <b>start with the last letter</b> of the word before it — EMBER → <b>R</b>IVER → <b>R</b>OCKET.</li>
-      <li><span class="twist">Double links:</span> every 5th word must start with the last <b>TWO</b> letters (…ER → <b>ER</b>ASE) and scores <b>double</b>.</li>
-      <li><span class="twist">Beware the rust:</span> every 15 seconds one letter <b>rusts away</b> and can never be used again this round.</li>
-      <li>You have <b>60 seconds</b>. Each forged word adds <b>+2s</b>; a rejected word costs <b>−2s</b> and breaks your chain multiplier.</li>
-      <li>Score = letter values × chain multiplier (up to ×3). Long words earn bonus points. Words must be 3+ letters, in the forge dictionary, and not already used. As you type, the forge tells you live whether your word is <b>on track</b> — and glows when it is ready to forge.</li>
-    </ul>
+    <h2>HOW TO PLAY — THREE STEPS</h2>
+    <div class="steps">
+      <div class="step"><b>1</b><span>Read the <em>glowing letter</em> at the end of the word</span></div>
+      <div class="step"><b>2</b><span>Type a word that <em>starts with it</em></span></div>
+      <div class="step"><b>3</b><span>Press <em>Enter</em> to forge it: points + 2 seconds</span></div>
+    </div>
     <div class="example-chain"><span class="cap">An example chain — the glowing letter ends one word and starts the next:</span>${exampleHtml}</div>
+    <ul>
+      <li><span class="twist">Double links:</span> every 5th word must start with the last <b>TWO</b> letters and scores <b>double</b> — ${wordTiles('TEMPLE', 2, true)} <span class="arrow">→</span> ${wordTilesHeadLink('LEMON')}. If no word can make a double link, it fizzles to a single link.</li>
+      <li><span class="twist">Beware the rust:</span> at the heat's pace one letter <b>rusts away</b> and can never be used again this round. Watch the streak: clean links raise your multiplier up to ×3; a rejected word costs −2s and breaks it.</li>
+      <li>The forge dictionary accepts <b>${dictionarySize} common English words</b> — plurals, -ing, -ed, -ly and friends included — 3+ letters, not already used. As you type, the forge tells you live whether your word is <b>on track</b>, and glows when it is ready to forge.</li>
+    </ul>
     <p class="controls">Controls: type letters or tap the on-screen keyboard · <kbd>Enter</kbd> forge the word · <kbd>Backspace</kbd> undo a letter · <kbd>Esc</kbd> clear · Hint button reveals a word for ${HINT_COST} pts.</p>
   </section>
+  ${renderDifficultyRow(state)}
+  ${bestLine}
   <div class="start-row">
-    <button id="start-btn" type="button">🔥 Light the Forge — Start</button>
-    <p class="hintline">One 60-second round. How long a chain can you smith?</p>
+    <button id="start-btn" type="button">🔥 Light the Forge — Start ${difficulty.label} (${difficulty.seconds}s)</button>
+    <p class="hintline">Pick a heat (keys 1–3), then Enter. How long a chain can you smith?</p>
   </div>
   <p class="footer-note">CHAINSMITH — an original word game. No network, no install: it runs entirely from these files.</p>`;
 }
@@ -87,20 +113,44 @@ function renderViability(state) {
   return `<p class="viability offtrack">✗ No forge word starts with ${esc(state.input)} — undo a letter and try another path.</p>`;
 }
 
+/** Five pips tracking the double-link cycle: filled links done, the fifth pip is the double. */
+function renderDoublePips(state) {
+  const until = wordsUntilDoubleLink(state);
+  const filled = DOUBLE_LINK_EVERY - until;
+  const pips = Array.from({ length: DOUBLE_LINK_EVERY }, (_, i) => {
+    const isDoublePip = i === DOUBLE_LINK_EVERY - 1;
+    const cls = isDoublePip ? (until === 1 ? 'pip double-next' : 'pip double-wait')
+      : i < filled ? 'pip done' : 'pip';
+    return `<span class="${cls}">${isDoublePip ? '◆' : '●'}</span>`;
+  }).join('');
+  const label = isDoubleLinkActive(state)
+    ? 'this word is the DOUBLE LINK (×2 points)'
+    : state.linkFallback
+      ? 'double link fizzled — single link this time'
+      : until === 1 ? 'next word is the double link' : `double link in ${until} words`;
+  return `<span class="pips" title="Double-link cycle">${pips}<span class="pips-label">${label}</span></span>`;
+}
+
 function renderPlay(state) {
   const prefix = requiredPrefix(state);
-  const doubled = isDoubleLinkNext(state);
+  const doubled = isDoubleLinkActive(state);
   const mult = chainMultiplier(state);
-  const timePct = Math.max(0, Math.min(100, (state.timeLeft / MAX_TIME) * 100));
+  const timePct = Math.max(0, Math.min(100, (state.timeLeft / state.maxTime) * 100));
   const rustedList = [...state.rusted].sort().join(' ') || 'none yet';
+  const badge = doubled
+    ? `DOUBLE LINK: start with ${prefix}`
+    : state.linkFallback
+      ? `double link fizzled — start with ${prefix}`
+      : `start with ${prefix}`;
   const history = state.history.length
     ? `<ol>${[...state.history].reverse().slice(0, 9).map((h) =>
       `<li><span>${esc(h.word)}${h.doubled ? ' <span class="dbl">double link</span>' : ''}</span><span class="pts">+${h.points}</span></li>`).join('')}</ol>`
     : '<p class="none">No words forged yet — your chain starts now.</p>';
   return `
   <div class="hud">
-    <div class="stat"><div class="label">SCORE</div><div class="value">${state.score}</div><div class="sub">chain x${mult.toFixed(1)}</div></div>
+    <div class="stat"><div class="label">SCORE</div><div class="value">${state.score}</div><div class="sub">${state.bestScore > 0 ? `best ${state.bestScore}` : 'no best yet'}</div></div>
     <div class="stat"><div class="label">TIME</div><div class="value" id="time-value">${Math.ceil(state.timeLeft)}s</div><div class="sub">+2s per word</div></div>
+    <div class="stat"><div class="label">STREAK</div><div class="value">${state.cleanStreak >= 5 ? '🔥 ' : ''}${state.cleanStreak}</div><div class="sub">chain ×${mult.toFixed(1)} · best ${state.bestStreak}</div></div>
     <div class="stat"><div class="label">CHAIN</div><div class="value">${state.history.length}</div><div class="sub">words forged</div></div>
     <div class="stat"><div class="label">HINTS</div><div class="value">${state.hintsLeft}</div><div class="sub">${HINT_COST} pts each</div></div>
   </div>
@@ -109,7 +159,8 @@ function renderPlay(state) {
     <section class="panel">
       <div class="forge-row"><span class="who">CURRENT WORD — THE NEXT WORD MUST START WITH ITS GLOWING END</span>
         <span class="prompt-word">${wordTiles(state.currentWord, prefix.length)}
-        <span class="need-badge${doubled ? ' double' : ''}">${doubled ? `DOUBLE LINK: start with ${prefix}` : `start with ${prefix}`}</span></span>
+        <span class="need-badge${doubled ? ' double' : ''}">${badge}</span></span>
+        ${renderDoublePips(state)}
       </div>
       <div class="forge-row"><span class="who">YOUR WORD</span>${renderInputTiles(state)}</div>
       ${renderViability(state)}
@@ -132,6 +183,8 @@ function renderEnd(state) {
     ? state.history.map((h, i) =>
       `${i ? '<span class="sep"> → </span>' : ''}<span class="w">${esc(h.word)} <b>+${h.points}</b></span>`).join('')
     : '<span class="sep">No words were forged this round.</span>';
+  const newBest = stats.isNewBest
+    ? `<div class="new-best">🏆 NEW BEST ${esc(stats.difficultyLabel).toUpperCase()} SCORE!</div>` : '';
   return `
   <h1 class="logo">CHAINSMITH</h1>
   <p class="tagline">The forge cools. Here is the chain you smithed.</p>
@@ -139,19 +192,26 @@ function renderEnd(state) {
     <div class="end-score">
       <div class="big">${state.score}</div>
       <div class="rank">${esc(rankTitle(state.score))}</div>
+      ${newBest}
     </div>
     <div class="end-stats">
       <div class="stat"><div class="label">WORDS FORGED</div><div class="value">${stats.wordsForged}</div></div>
       <div class="stat"><div class="label">LONGEST WORD</div><div class="value">${esc(stats.longestWord)}</div></div>
       <div class="stat"><div class="label">BEST WORD</div><div class="value">${esc(stats.bestWord)}</div></div>
-      <div class="stat"><div class="label">TOP MULTIPLIER</div><div class="value">${stats.bestMultiplier}</div></div>
+      <div class="stat"><div class="label">BEST STREAK</div><div class="value">${stats.bestStreak} · ${stats.bestMultiplier}</div></div>
+      <div class="stat"><div class="label">BEST ${esc(stats.difficultyLabel).toUpperCase()} SCORE</div><div class="value">${stats.bestScore}</div></div>
       <div class="stat"><div class="label">LETTERS RUSTED</div><div class="value">${stats.rustedCount}</div></div>
     </div>
-    <h3 style="color:#ffcf87;letter-spacing:2px;font-size:15px;margin-bottom:8px;">YOUR CHAIN</h3>
+    <h3 class="recap-title">YOUR CHAIN</h3>
     <p class="chain-recap">${recap}</p>
+    <div class="share-box">
+      <p class="share-line">${esc(shareLine(state))}</p>
+      <button type="button" class="ghost" id="copy-btn">${state.copied ? '✓ Copied — share your chain!' : '📋 Copy result to share'}</button>
+    </div>
+    ${renderDifficultyRow(state)}
     <div class="start-row">
       <button id="again-btn" type="button">🔥 Forge Again</button>
-      <p class="hintline">Press Enter to play another round.</p>
+      <p class="hintline">Press Enter to play another round · keys 1–3 change the heat.</p>
     </div>
   </section>
   <p class="footer-note">CHAINSMITH — every word starts where the last one ended. Beware the rust.</p>`;
@@ -168,7 +228,7 @@ export function render(state, root) {
 export function renderClock(state, root) {
   const fill = root.querySelector('#time-fill');
   const value = root.querySelector('#time-value');
-  if (fill) fill.style.width = `${Math.max(0, Math.min(100, (state.timeLeft / MAX_TIME) * 100))}%`;
+  if (fill) fill.style.width = `${Math.max(0, Math.min(100, (state.timeLeft / state.maxTime) * 100))}%`;
   if (value) value.textContent = `${Math.ceil(state.timeLeft)}s`;
   const bar = root.querySelector('.timebar');
   if (bar) bar.classList.toggle('low', state.timeLeft <= 12);

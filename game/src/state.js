@@ -2,7 +2,7 @@
 // The renderer only reads this state; input and shot staging drive it through these functions.
 
 import { START_WORDS } from './words.js';
-import { checkWord, scoreWord, findContinuation, maskHint, HINT_COST } from './rules.js';
+import { checkWord, scoreWord, findContinuation, maskHint, isDoubleLinkNext, HINT_COST } from './rules.js';
 
 export const ROUND_SECONDS = 60;
 export const MAX_TIME = 75;
@@ -10,6 +10,40 @@ export const TIME_PER_WORD = 2;
 export const TIME_PENALTY = 2;
 export const RUST_EVERY_SECONDS = 15;
 export const HINTS_PER_ROUND = 3;
+
+/** The three forge heats: round length and rust pace. Classic is the original 60-second round. */
+export const DIFFICULTIES = [
+  { id: 'chill', label: 'Chill', seconds: 90, rustEvery: 20, blurb: '90s · rust every 20s' },
+  { id: 'classic', label: 'Classic', seconds: 60, rustEvery: 15, blurb: '60s · rust every 15s' },
+  { id: 'blitz', label: 'Blitz', seconds: 30, rustEvery: 10, blurb: '30s · rust every 10s' },
+];
+
+/** The difficulty record for an id, falling back to Classic for anything unknown. */
+export function difficultyById(id) {
+  return DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
+}
+
+/** The best score this browser remembers for one difficulty (0 when none is stored yet). */
+export function loadBestScore(difficultyId) {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const value = Number.parseInt(localStorage.getItem(`chainsmith-best-${difficultyId}`) ?? '', 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Remember a best score for one difficulty; storage failures never break the game. */
+export function saveBestScore(difficultyId, score) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`chainsmith-best-${difficultyId}`, String(score));
+    }
+  } catch {
+    /* the forge keeps its scores in the player's memory instead */
+  }
+}
 
 /** Deterministic RNG (mulberry32) so ?seed= and the screenshot scenes are reproducible. */
 export function makeRng(seed) {
@@ -22,17 +56,26 @@ export function makeRng(seed) {
   };
 }
 
-export function createGame(seed = 1) {
+export function createGame(seed = 1, difficultyId = 'classic') {
+  const difficulty = difficultyById(difficultyId);
   return {
     phase: 'title', // 'title' | 'play' | 'end'
     rng: makeRng(seed),
     seed,
+    difficultyId: difficulty.id,
+    maxTime: difficulty.seconds + 15,
+    rustEvery: difficulty.rustEvery,
     score: 0,
-    timeLeft: ROUND_SECONDS,
+    timeLeft: difficulty.seconds,
     rustClock: 0,
     currentWord: '',
     chainCount: 0, // accepted words in the current chain
     cleanStreak: 0, // accepted words since the last mistake (drives the multiplier)
+    bestStreak: 0, // the longest clean streak reached this round
+    bestScore: loadBestScore(difficulty.id),
+    isNewBest: false,
+    linkFallback: false, // a due double link fizzled to a single link (no word could make it)
+    copied: false, // the end-screen share line was copied
     used: new Set(),
     rusted: new Set(),
     history: [], // { word, points, doubled }
@@ -44,17 +87,34 @@ export function createGame(seed = 1) {
   };
 }
 
+/** Choose the forge heat on the title or end screen: round length, rust pace, remembered best. */
+export function setDifficulty(state, difficultyId) {
+  const difficulty = difficultyById(difficultyId);
+  state.difficultyId = difficulty.id;
+  state.maxTime = difficulty.seconds + 15;
+  state.rustEvery = difficulty.rustEvery;
+  state.timeLeft = difficulty.seconds;
+  state.bestScore = loadBestScore(difficulty.id);
+}
+
 function pickStartWord(state) {
   return START_WORDS[Math.floor(state.rng() * START_WORDS.length)];
 }
 
 export function startRound(state) {
+  const difficulty = difficultyById(state.difficultyId);
   state.phase = 'play';
   state.score = 0;
-  state.timeLeft = ROUND_SECONDS;
+  state.timeLeft = difficulty.seconds;
+  state.maxTime = difficulty.seconds + 15;
+  state.rustEvery = difficulty.rustEvery;
   state.rustClock = 0;
   state.chainCount = 0;
   state.cleanStreak = 0;
+  state.bestStreak = 0;
+  state.isNewBest = false;
+  state.linkFallback = false;
+  state.copied = false;
   state.used = new Set();
   state.rusted = new Set();
   state.history = [];
@@ -63,7 +123,10 @@ export function startRound(state) {
   state.bestMultiplier = 1;
   state.currentWord = pickStartWord(state);
   state.used.add(state.currentWord);
-  state.feedback = { kind: 'info', text: `The forge opens with ${state.currentWord}. Forge a word starting with ${state.currentWord.slice(-1)}.` };
+  state.feedback = {
+    kind: 'info',
+    text: `The forge opens with ${state.currentWord} (${difficulty.label} · ${difficulty.seconds}s). Forge a word starting with ${state.currentWord.slice(-1)}.`,
+  };
 }
 
 /** Rust one letter away: a random letter that is not already rusted and not part of the
@@ -78,13 +141,29 @@ export function applyRust(state) {
   return letter;
 }
 
-/** If no legal word can continue the chain, reforge: a fresh starting word, multiplier reset. */
+/**
+ * Keep the chain forgeable. A due double link that no word can make (a chain ending in NG,
+ * say) fizzles to a single link instead of killing the round; only when even the single
+ * link is dead does the forge reforge: a fresh starting word, multiplier reset.
+ */
 function reforgeIfStuck(state) {
   if (findContinuation(state, state.rng) !== null) return false;
+  if (isDoubleLinkNext(state) && !state.linkFallback) {
+    state.linkFallback = true;
+    if (findContinuation(state, state.rng) !== null) {
+      state.feedback = {
+        kind: 'info',
+        text: `No word can make that double link — it fizzles to a single link. Start with ${state.currentWord.slice(-1)}.`,
+      };
+      return false;
+    }
+    state.linkFallback = false;
+  }
   state.currentWord = pickStartWord(state);
   state.used.add(state.currentWord);
   state.chainCount = 0;
   state.cleanStreak = 0;
+  state.linkFallback = false;
   state.feedback = {
     kind: 'info',
     text: `No word can continue that chain — the forge reforges with ${state.currentWord}. Start with ${state.currentWord.slice(-1)}.`,
@@ -106,12 +185,14 @@ export function submitCurrent(state) {
   }
   const scored = scoreWord(state, verdict.word);
   state.score += scored.points;
-  state.timeLeft = Math.min(MAX_TIME, state.timeLeft + TIME_PER_WORD);
+  state.timeLeft = Math.min(state.maxTime, state.timeLeft + TIME_PER_WORD);
   state.used.add(verdict.word);
   state.history.push({ word: verdict.word, points: scored.points, doubled: scored.doubled });
   state.currentWord = verdict.word;
   state.chainCount += 1;
   state.cleanStreak += 1;
+  state.bestStreak = Math.max(state.bestStreak, state.cleanStreak);
+  state.linkFallback = false; // the fizzle, if any, belonged to the link just forged
   state.bestMultiplier = Math.max(state.bestMultiplier, scored.mult);
   state.input = '';
   state.feedback = {
@@ -135,13 +216,13 @@ export function useHint(state) {
   state.feedback = { kind: 'info', text: `Hint (−${HINT_COST} pts): try ${maskHint(word)} — ${word.length} letters.` };
 }
 
-/** Advance the clock by dt seconds: time drains, rust falls every RUST_EVERY_SECONDS. */
+/** Advance the clock by dt seconds: time drains, rust falls at the difficulty's pace. */
 export function tick(state, dt) {
   if (state.phase !== 'play') return;
   state.timeLeft -= dt;
   state.rustClock += dt;
-  while (state.rustClock >= RUST_EVERY_SECONDS) {
-    state.rustClock -= RUST_EVERY_SECONDS;
+  while (state.rustClock >= state.rustEvery) {
+    state.rustClock -= state.rustEvery;
     const letter = applyRust(state);
     if (letter) {
       state.feedback = { kind: 'bad', text: `Rust creeps in — the letter ${letter} can no longer be used!` };
@@ -156,6 +237,11 @@ export function tick(state, dt) {
 
 export function endRound(state) {
   state.phase = 'end';
+  if (state.score > state.bestScore) {
+    state.bestScore = state.score;
+    state.isNewBest = true;
+    saveBestScore(state.difficultyId, state.score);
+  }
 }
 
 /** The smithing rank a final score earns, shown on the end screen. */
@@ -182,6 +268,17 @@ export function roundStats(state) {
     longestWord: longest || '—',
     bestWord: bestWord ? `${bestWord} (+${bestPoints})` : '—',
     bestMultiplier: `x${state.bestMultiplier.toFixed(1)}`,
+    bestStreak: state.bestStreak,
     rustedCount: state.rusted.size,
+    difficultyLabel: difficultyById(state.difficultyId).label,
+    bestScore: state.bestScore,
+    isNewBest: state.isNewBest,
   };
+}
+
+/** One shareable line that sums the round up: score, chain, longest word, streak, rank. */
+export function shareLine(state) {
+  const stats = roundStats(state);
+  const longest = stats.longestWord === '—' ? 'no words yet' : `longest ${stats.longestWord}`;
+  return `⛓ CHAINSMITH (${stats.difficultyLabel}): ${state.score} pts · ${stats.wordsForged} words forged · ${longest} · best streak ${stats.bestStreak} · rank ${rankTitle(state.score)} — can you forge a longer chain?`;
 }

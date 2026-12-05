@@ -209,9 +209,460 @@ const SUPPLEMENT = `anvil zephyr cinder falcon kettle anvil ember sparks molten 
   places things ways years weeks hours minutes seconds moments questions answers problems reasons results
   anvil anvil anvil`;
 
-export const WORDS = new Set(
-  (WORD_CHUNKS.join(' ') + ' ' + SUPPLEMENT).split(/\s+/).filter(Boolean).map((w) => w.toUpperCase()),
+// Extra base words (v2): everyday modern vocabulary, school and nature words, chain-friendly
+// rare-letter starters, and the forge's own vocabulary, so real words stop being rejected.
+const EXTRA_CHUNKS = [
+  `internet website computer laptop tablet camera video radio television newspaper magazine textbook box veto engage refine rely logic buzz fizz do go director
+   notebook pencil ruler backpack classroom homework exam quiz phone charger battery screen keyboard
+   mouse printer speaker headphone microphone wireless network password account email message photo
+   image album concert cinema popcorn passport luggage airport station subway motorcycle scooter
+   helmet traffic tunnel highway parking sidewalk crosswalk signal avenue plaza weekend picnic
+   camping fishing hiking swimming cycling jogging dancing singing painting drawing cooking baking
+   gardening software hardware satellite microscope laboratory geography basketball football baseball
+   volleyball playground restaurant lighthouse waterfall rainbow sunshine moonlight starlight
+   earthquake hurricane iceberg snowflake raindrop puddle bathroom bedroom chocolate vanilla
+   strawberry blueberry raspberry pineapple watermelon cucumber carrot cherry lemonade sandwich
+   hamburger pancake waffle spaghetti shoulder eyelash eyelid forehead cheek chin nervous lovely
+   hungry different important excellent fantastic awesome horrible score store storm king princess
+   boy man pear melon mango kiwi afternoon yesterday midnight forever sometimes boy girl farmer
+   volunteer organize suppose support penguin dolphin puppy donkey butterfly dragonfly firefly
+   grasshopper caterpillar thunderstorm volcano glacier canyon meadow harbor castle palace museum
+   hospital market hotel theater stadium park zoo farm field hill cliff cave stream pond puddle`,
+  `ability abroad absence absolute academy accurate acquire actually addition advertise affair affect
+   afford airline allocate alternative although altitude altogether amazing ambition analyse announce
+   annual another anticipate apartment apparent appearance application appointment appreciate approach
+   appropriate approval approximate architect artificial ashamed associate assure atmosphere attention
+   attitude audience automatic available awkward background baggage banana bandage banner barrier
+   beard birthday blanket blog blouse bonus boundary breakfast brilliant brownie buffalo bullet
+   burger cabbage calculate calendar campaign campus cancer candidate cartoon catalog category
+   ceremony challenge channel chemical childhood church circumstance classic clause climate clinic
+   combine commerce communicate community component concentrate concept concern conclude condition
+   conference conscious contemporary contract convenient conversation cookie cooperate cottage cough
+   council courage creature crisis criteria cry cupboard customer database deadline democracy
+   department dialogue dictionary difficult dimension direction disability disaster discipline discount
+   divorce document download due editor education emotion encounter entertain essential estimate
+   eventually exceed executive experience experiment explore extreme factor forecast garbage gender
+   forge willow tongs hearth kiln mold cast weld rivet alloy bronze brass quaint quarry quiver quill
+   quirk zeal zesty zippy zucchini jade jagged jail jargon jasmine javelin jealous jerk jet jigsaw
+   jingle jog jolly jolt jovial jubilant juggle jumbo jury justice aye umpire unite university
+   unless unlike value day week month year today tomorrow moment always never often already soon
+   low hot pear melon mango kiwi cherry score store storm king princess boy man nervous lovely
+   hungry different important excellent fantastic awesome horrible support suppose organize volunteer
+   penguin dolphin puppy donkey butterfly dragonfly firefly grasshopper caterpillar waterfall
+   rainbow sunshine moonlight starlight earthquake hurricane iceberg snowflake raindrop afternoon
+   yesterday midnight forever sometimes birthday holiday weekend picnic camping fishing hiking`,
+  `apologize appreciate arrange arrive borrow celebrate complain decide describe develop discover
+   discuss explain imagine improve include introduce invite prepare promise receive remember repair
+   repeat replace require respect respond return suggest surprise travel understand wander whisper
+   wonder worry achieve acquire afford announce arrange arrive ask assist attend attract avoid awake
+   behave believe belong benefit borrow bother breathe bring build buy calculate call carry catch
+   cause celebrate change charge chase check choose climb close collect combine come compare compete
+   complain complete compose compute concentrate conclude conduct confirm connect consent consider
+   consist consult contact contain continue cook copy correct count cover create cry dance dare deal
+   decide declare decorate decrease defend define delay deliver demand deny depend describe design
+   destroy detect develop die differ digest discover discuss dismiss display divide draw dream dress
+   drink drive drop dry earn eat edit educate elect embarrass emerge employ empty enable encourage
+   end enjoy enter entertain escape estimate examine excite excuse exercise exist expand expect
+   explain explode explore export expose express extend fail fall fear feed feel fetch fight fill
+   film find finish fire fish fit fix flash float flood flow fly focus follow fool force forget
+   forgive freeze fry gather gaze generate gesture give glance glide glow grab grant grasp greet
+   grin grip grow guard guess guide handle hang happen harm harvest hate have heal hear heat help
+   hesitate hide hit hold hope hunt hurry hurt identify ignore imagine improve include increase
+   inform inject injure insist inspire install insult intend interact interest interpret interrupt
+   introduce invent invite involve join judge jump keep kick kill kiss knock know label labor lack
+   land laugh launch lay lead lean learn leave lend lie lift light like limit listen live load loan
+   locate lock log look lose love lower manage march marry match matter measure meet melt memorize
+   mention merge mess miss mix move multiply murder nail name need neglect negotiate nod note notice
+   obey observe obtain occur offer omit open operate oppose order organize owe pack paint park pass
+   paste pat pause pay peel perform permit persuade phone pick picture pile pinch pity place plan
+   plant play please plot plug point polish poll ponder possess post pour practise praise pray
+   predict prefer prepare present press pretend prevent print produce promise prompt pronounce prove
+   provide publish pull pump punch punish purchase push put qualify question quit race raise reach
+   react read realize receive recognize recommend record recycle reduce refer reflect reform refuse
+   regard register regret rehearse reject relax release rely remain remark remember remind remove
+   rent repair repeat replace reply report represent request rescue resemble reserve resign resist
+   resolve respect respond rest restore result retain retire return reveal review reward rhyme ride
+   ring rinse riot rise risk roast rob rock roll roof rub ruin rule run rush sacrifice sail satisfy
+   save say scale scan scare scatter schedule scold scratch scream scrub search season seat secure
+   seek seem select sell send sense separate serve settle shake share shave shed shelter shift
+   shine shiver shock shoot shop shout show shrink shut sigh sign signal sing sink sip sit skate
+   sketch ski skip slap sleep slice slide slip slope slow smash smell smile smoke snap snatch sneeze
+   sniff snore soak soap solve sort sound spare spark speak spell spend spill spin split spoil
+   sponsor spot spray spread squeeze stab stack stain stamp stand stare start state stay steal steam
+   steer step stick stir stitch stop store strain strap strengthen stretch strike strip stroke
+   structure struggle study stuff stumble submit succeed suck suffer suggest suit summarize supply
+   support suppose surprise surround survey survive suspect sustain swallow swear sweat sweep swell
+   swim swing switch tackle take talk tame tap tape target taste teach tear tease telephone tell
+   tempt tend terrify test thank thaw think threaten thrive throw tickle tie tighten tilt time
+   tip tire toss touch tour tow trace trade train transfer transform translate transport trap travel
+   treat tremble trick trigger trim trip trot trouble trust try tuck tumble turn twist type
+   understand undo unite unlock unpack update upgrade upset urge use utter vanish vary visit voice
+   volunteer vote wait wake walk wander want ward warm warn wash waste watch water wave wear weave
+   weigh welcome wet whip whisper whistle wink wipe wish withdraw witness wonder work worry wrap
+   wreck wrestle wriggle wring write yawn yell yield zip zoom`,
+  `amazing awesome brilliant excellent fantastic wonderful terrible horrible awful perfect special
+   different important interesting popular famous healthy hungry thirsty tired busy free ready early
+   late young old new big small large little long short tall high low hot cold warm cool wet dry
+   soft hard easy difficult simple strong weak fast slow quick quiet loud bright dark light heavy
+   empty full clean dirty safe dangerous careful useful useless happy sad angry afraid nervous proud
+   shy brave calm curious serious silly funny lovely lonely friendly helpful gentle polite honest
+   beautiful pretty handsome ugly plain fancy elegant modern ancient tiny huge enormous narrow wide
+   thick thin deep shallow steep flat round square sharp smooth rough straight crooked loud silent
+   sweet sour bitter salty spicy fresh stale ripe rotten delicious tasty yummy crunchy juicy tender
+   fluffy fuzzy furry silky shiny sparkly glittery golden silvery coppery brassy ironclad wooden
+   stony glassy plastic rubbery leathery woolly cottony silken velvety satiny lacy frilly plain
+   striped spotted dotted checked plaid floral patterned colorful rainbow pastel neon bright dim
+   pale vivid bold subtle garish gaudy drab dull vibrant muted rich deep light dark warm cool neutral`,
+  `morning afternoon evening night midnight weekend holiday birthday season spring summer autumn
+   winter weather rain snow wind cloud storm thunder lightning rainbow sunshine moonlight starlight
+   waterfall river lake ocean sea beach island mountain valley forest desert garden park city town
+   village street road bridge building house home room kitchen bathroom bedroom window door table
+   chair bed sofa lamp clock watch phone book letter story picture photo music song game ball toy
+   doll kite bicycle car bus train plane boat ship horse dog cat bird fish flower tree grass leaf
+   apple banana orange lemon grape peach pear melon mango kiwi plum berry cherry people person man
+   woman child baby boy girl friend family mother father sister brother teacher student doctor nurse
+   farmer driver singer writer artist actor king queen prince princess hero soldier captain leader
+   worker helper school college university library museum hospital office market shop store restaurant
+   hotel airport station theater cinema stadium playground park zoo farm field hill cliff cave stream
+   pond puddle waterfall rainbow sunshine moonlight starlight earthquake hurricane volcano glacier
+   canyon meadow harbor castle palace temple lighthouse iceberg snowflake raindrop thunderstorm`,
+];
+
+// Irregular forms English spelling will not generate by rule: strong verbs, odd plurals,
+// comparatives. Authored as plain bases so the expansion below can build on them too.
+const IRREGULARS = `went gone took taken saw seen ate eaten ran came gave given wrote written spoke spoken
+  broke broken chose chosen drove driven fell felt found got gotten knew known grew grown wore worn
+  taught caught bought brought thought told sold held kept slept spent built sent left met sat stood
+  won lost paid said heard understood began begun drank drunk sang sung rang rung swam swum forgot
+  forgotten hid hidden rode ridden shook shaken stole stolen woke woken tore torn bore born drew
+  drawn flew flown blew blown threw thrown children men women feet teeth mice geese better best
+  worse worst farther further less more most many much first second third once twice rebuilt reread
+  misled overcame beginning forgetting forgotten becoming welcomed unwelcome`;
+
+// Words the forge never accepts, however they might be spelled: kept out of every generated form.
+const BLOCKED = new Set([
+  'ASS', 'DAMN', 'BITCH', 'FUCK', 'SHIT', 'DICK', 'PUSSY', 'WHORE', 'SLUT', 'NIGGER', 'FAGGOT',
+  'RETARD', 'CUNT', 'BASTARD', 'PISS', 'COCK', 'TIT', 'BOOB', 'PORN', 'RAPE', 'NAZI',
+]);
+
+/** Count the vowel letters in a lowercase word (doubling rules care about one-syllable words). */
+function vowelCount(word) {
+  let n = 0;
+  for (const ch of word) if ('aeiou'.includes(ch)) n += 1;
+  return n;
+}
+
+/** True when the final consonant doubles before -ed/-ing/-er (run -> running, stop -> stopped). */
+function doublesFinal(word) {
+  return word.length <= 6 && vowelCount(word) === 1 && /[^aeiou][aeiou][bcdfgklmnprstz]$/.test(word);
+}
+
+/** Plural / third-person -s with the usual spelling changes. */
+function pluralForm(word) {
+  if (/(s|x|z|ch|sh)$/.test(word)) return word + 'es';
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ies';
+  if (/(hero|potato|tomato|echo|volcano|tornado|mango|cargo|veto|torpedo|buffalo|domino|mosquito)$/.test(word)) {
+    return word + 'es';
+  }
+  return word + 's';
+}
+
+/** Past tense -ed with the usual spelling changes. */
+function pastForm(word) {
+  if (word.endsWith('e')) return word + 'd';
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ied';
+  if (doublesFinal(word)) return word + word[word.length - 1] + 'ed';
+  return word + 'ed';
+}
+
+/** Present participle -ing with the usual spelling changes. */
+function ingForm(word) {
+  if (word.endsWith('ie')) return word.slice(0, -2) + 'ying';
+  if (/(ee|ye|oe)$/.test(word)) return word + 'ing';
+  if (word.endsWith('e')) return word.slice(0, -1) + 'ing';
+  if (doublesFinal(word)) return word + word[word.length - 1] + 'ing';
+  return word + 'ing';
+}
+
+/** Comparative/superlative -er/-est for adjectives (quick -> quicker, happy -> happiest). */
+function comparativeForms(word) {
+  if (word.endsWith('e')) return [word + 'r', word + 'st'];
+  if (/[^aeiou]y$/.test(word)) return [word.slice(0, -1) + 'ier', word.slice(0, -1) + 'iest'];
+  if (doublesFinal(word)) {
+    const doubled = word + word[word.length - 1];
+    return [doubled + 'er', doubled + 'est'];
+  }
+  return [word + 'er', word + 'est'];
+}
+
+/** Agent -er for verbs (teach -> teacher, run -> runner, squeeze -> squeezer). */
+function agentForm(word) {
+  if (word.endsWith('e')) return word + 'r';
+  if (doublesFinal(word)) return word + word[word.length - 1] + 'er';
+  return word + 'er';
+}
+
+/** Adverb -ly with the usual spelling changes (quick -> quickly, gentle -> gently). */
+function lyForm(word) {
+  if (word.endsWith('ic')) return word + 'ally';
+  if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + 'ily';
+  if (word.endsWith('le') && word.length > 3) return word.slice(0, -1) + 'y';
+  return word + 'ly';
+}
+
+/** Noun -ness (happy -> happiness, kind -> kindness). */
+function nessForm(word) {
+  return /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'iness' : word + 'ness';
+}
+
+/** Adjective -ful (beauty -> beautiful, care -> careful). */
+function fulForm(word) {
+  return /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'iful' : word + 'ful';
+}
+
+/** Adjective -able, keeping both spellings where English allows both (usable / useable). */
+function ableForms(word) {
+  const forms = [word + 'able'];
+  if (word.endsWith('e')) forms.push(word.slice(0, -1) + 'able');
+  if (/[^aeiou]y$/.test(word)) forms.push(word.slice(0, -1) + 'iable');
+  return forms;
+}
+
+/** Adjective -al (nature -> natural, music -> musical). */
+function alForms(word) {
+  const forms = [word + 'al'];
+  if (word.endsWith('e')) forms.push(word.slice(0, -1) + 'al');
+  if (word.endsWith('ter')) forms.push(word.slice(0, -2) + 'ral'); // center -> central
+  return forms;
+}
+
+/** Adjective -ous (danger -> dangerous, fame -> famous). */
+function ousForms(word) {
+  if (/[^aeiou]y$/.test(word)) return [word.slice(0, -1) + 'ious'];
+  const forms = [word + 'ous'];
+  if (word.endsWith('e')) forms.push(word.slice(0, -1) + 'ous');
+  return forms;
+}
+
+/** Noun -dom (king -> kingdom, free -> freedom, wise -> wisdom). */
+function domForm(word) {
+  return word === 'wise' ? 'wisdom' : word + 'dom';
+}
+
+/** Adjective -ive (act -> active, create -> creative). */
+function iveForms(word) {
+  const forms = [word + 'ive'];
+  if (word.endsWith('e')) forms.push(word.slice(0, -1) + 'ive');
+  return forms;
+}
+
+/** Adjective -y from a noun (rain -> rainy, sun -> sunny, health -> healthy). */
+function yForm(word) {
+  if (doublesFinal(word)) return word + word[word.length - 1] + 'y';
+  if (word.endsWith('e')) return word.slice(0, -1) + 'y';
+  return word + 'y';
+}
+
+/** Verb -en (wide -> widen, dark -> darken, strength -> strengthen). */
+function enForm(word) {
+  return word.endsWith('e') ? word + 'n' : word + 'en';
+}
+
+// Curated suffix families: suffixes English only grants to some stems take a stem list,
+// so the forge accepts government / happiness / quickly / readable / natural / dangerous /
+// active / childish / friendship / freedom / rainy / darken without inventing tablements.
+const SUFFIX_FAMILIES = {
+  ment: `govern develop enjoy employ move agree arrange manage replace improve announce judge pay
+    treat argue assign attach engage excite measure settle state depart invest punish amuse equip
+    refine require retire adjust advertise amaze achieve assess entertain establish equip`,
+  ness: `happy kind sad dark bright soft hard weak strong sick ill well glad mad sorry ready busy
+    easy lazy crazy silly funny sunny rainy cloudy windy snowy foggy dusty dirty clean clear pure
+    sure safe true real fair just honest polite rude proud shy brave calm gentle humble noble simple
+    single double whole full empty heavy light thick thin wide narrow deep shallow steep flat rough
+    smooth sharp sweet sour bitter salty spicy fresh stale ripe tender fluffy fuzzy shiny good great lonely lovely lively ugly
+    bad aware awake alive alone apart asleep awake careful cheerful delightful eager faithful fearful
+    grateful harmful helpful hopeful joyful merciful painful peaceful pitiful playful plentiful
+    powerful restful skillful sorrowful thankful thoughtful useful wonderful youthful zestful`,
+  ly: `quick slow hard soft loud quiet bright dark clear clean pure sure safe true real fair just
+    honest polite rude proud shy brave calm gentle humble noble simple single double whole full
+    empty heavy light thick thin wide narrow deep shallow steep flat rough smooth sharp sweet sour
+    bitter salty spicy fresh stale ripe tender fluffy fuzzy shiny happy sad kind good great bad
+    glad mad sorry ready busy easy lazy crazy silly funny sunny rainy cloudy windy snowy foggy
+    dusty dirty basic tragic magic public specific automatic scientific final formal normal general
+    special central natural national personal seasonal regional cultural musical logical magical
+    careful hopeful useful thankful powerful beautiful dutiful merciful pitiful plentiful joyful
+    playful peaceful restful skillful thoughtful wonderful youthful zestful cheerful delightful
+    eager faithful fearful grateful harmful helpful painful sorrowful`,
+  able: `read wash accept use move change love like hate teach learn play watch listen speak write rely squeeze
+    break take make see hear feel find keep bring think buy sell pay meet build send spend grow
+    open close turn start stop help ask tell show live sit stand lose include continue set lead
+    understand follow create allow add win offer remember consider appear wait serve die stay fall
+    cut reach kill remain suggest raise pass sell require report decide pull hope develop carry
+    drive dance sing fish hunt camp hike swim paint draw cook bake garden move remove replace
+    repair repeat return review roll run send set show sign state stop take teach tell test think
+    tie touch train view visit wait walk wash watch wrap work enjoy employ manage measure settle
+    state treat argue assign attach engage excite measure settle state depart invest punish amuse
+    equip refine require retire adjust advertise amaze achieve assess entertain establish govern`,
+  al: `nature music origin center nation person season region culture logic magic`,
+  ous: `danger fame mountain adventure courage joy glory vigor humor mystery victory nerve envy`,
+  ive: `act create attract invent explode extend defend offend pretend intend collect connect
+    correct direct select detect protect respect reflect infect inject expense`,
+  ful: `care help hope use thank power beauty duty mercy pity plenty joy play rest skill sorrow
+    thought wonder youth zest cheer delight faith fear grace harm pain peace`,
+  less: `care home hope use help fear harm pain rest sleep end price name shape form doubt fault
+    fruit heart law life limit meaning mercy motion noise peer pity power sense shame sleep speech
+    spot stain taste thought time tire touch use voice waste weight worth`,
+  ish: `child fool self boy girl man woman baby book`,
+  ship: `friend leader member partner owner author citizen scholar champion`,
+  dom: `king free wise bore martyr star`,
+  y: `rain snow sun wind cloud dirt sleep health wealth stealth luck mud dust rust sand rock stone
+    ice smoke fog mist dew frost storm thunder`,
+  en: `wide dark strength length deep short broad soft hard sharp weak thick bright quiet less`,
+};
+
+/** True when a base belongs to one curated suffix family (list membership, not spelling). */
+function inFamily(family, word) {
+  return SUFFIX_FAMILIES[family].split(/\s+/).includes(word);
+}
+
+// Bases that are already inflected forms (irregulars, supplement -ing/-ed/-s forms) grow
+// no further family: gotten never becomes gottened, playing never becomes playinger.
+const INFLECTED_EXCEPTIONS = new Set(['seed', 'speed', 'need', 'feed', 'breed', 'weed', 'bed']);
+function isInflectedBase(word) {
+  if (IRREGULAR_SET.has(word)) return true;
+  if (/es$/.test(word) && word.length > 3) return true;
+  if (/s$/.test(word) && BASE_WORDS.has(word.slice(0, -1))) return true;
+  if (/(ing|ed)$/.test(word) && !INFLECTED_EXCEPTIONS.has(word)) return true;
+  return false;
+}
+
+/** The curated suffix families one base belongs to (see SUFFIX_FAMILIES). */
+function addCuratedSuffixes(word, add) {
+  if (inFamily('ly', word) || /(ful|less|ive|ous|al|ic|ent|ant)$/.test(word)) add(lyForm(word));
+  if (inFamily('ness', word)) add(nessForm(word));
+  if (inFamily('ment', word)) add(word + 'ment');
+  if (inFamily('ful', word)) add(fulForm(word));
+  if (inFamily('less', word)) add(word + 'less');
+  if (inFamily('able', word)) for (const form of ableForms(word)) add(form);
+  if (inFamily('al', word)) for (const form of alForms(word)) add(form);
+  if (inFamily('ous', word)) for (const form of ousForms(word)) add(form);
+  if (inFamily('ive', word)) for (const form of iveForms(word)) add(form);
+  if (inFamily('y', word)) add(yForm(word));
+  if (inFamily('ish', word)) add(word + 'ish');
+  if (inFamily('ship', word)) add(word + 'ship');
+  if (inFamily('dom', word)) add(domForm(word));
+  if (inFamily('en', word)) add(enForm(word));
+}
+
+/** Every first-generation form one base word grows: the base plus its regular family. */
+function expandBase(word) {
+  const forms = new Set();
+  const add = (form) => {
+    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) forms.add(form);
+  };
+  add(word);
+  if (isInflectedBase(word)) {
+    // Inflected bases grow no plural/past/-ing family, but curated suffixes still apply:
+    // less (an irregular) still lessens, gotten never becomes gottened.
+    if (!IRREGULAR_SET.has(word)) add(pluralForm(word));
+    addCuratedSuffixes(word, add);
+    return forms;
+  }
+  add(pluralForm(word));
+  add(pastForm(word));
+  add(ingForm(word));
+  if (inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4) {
+    for (const form of comparativeForms(word)) add(form);
+  }
+  if (inFamily('able', word)) add(agentForm(word));
+  addCuratedSuffixes(word, add);
+  return forms;
+}
+
+/** Second-generation forms: plurals of derived nouns, -ly of derived adjectives, un- forms. */
+function expandDerived(forms) {
+  const grown = new Set();
+  const add = (form) => {
+    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) grown.add(form);
+  };
+  for (const form of forms) {
+    if (/(er|ment|ness|ship|dom)$/.test(form)) add(pluralForm(form));
+    if (/(ful|ous|ive|al)$/.test(form)) add(form + 'ly');
+    if (form.endsWith('ful')) add(form + 'ness');
+    if (form.endsWith('able')) add('un' + form);
+  }
+  return grown;
+}
+
+// Curated prefix families: only bases that really take each prefix, so the forge accepts
+// unhappy / rebuild / disagree / mistake / overcome without inventing untables.
+const PREFIX_FAMILIES = {
+  un: `happy lucky fair kind safe true real well known able certain clear common equal expected
+    familiar fortunate friendly grateful healthy honest just pleasant popular ready regular reliable
+    sure tidy usual welcome willing worthy aware comfortable complete correct even finished grateful
+    lock open invite answer finish expect cover dress tie wrap pack fold button zip do make`,
+  re: `build read write make use try start open close turn play work call check count cover enter
+    fill form grow heat join kick learn live look move paint pass plant print push raise reach
+    record roll run send set show sign state stop take teach tell test think
+    tie touch train view visit wait walk wash watch wrap do`,
+  dis: `agree appear like honest order cover obey please trust qualify connect continue count mount`,
+  mis: `take lead read spell use place treat judge match count fire behave calculate`,
+  over: `come flow look take work sleep eat run turn charge load cook draw estimate`,
+  pre: `view pay set heat school date order cook exist determine`,
+  out: `run grow side line number weigh last live stand`,
+  under: `stand take go line score water ground cover estimate`,
+};
+
+/** Add one curated prefix family: the prefixed base plus its -ed/-ing/-ly/-ness kin. */
+function addPrefixFamily(words, bases, prefix, familyText) {
+  const add = (form) => {
+    if (form && form.length >= 3 && form.length <= 11 && /^[a-z]+$/.test(form)) {
+      words.add(form.toUpperCase());
+    }
+  };
+  for (const base of familyText.split(/\s+/).filter(Boolean)) {
+    if (!bases.has(base)) continue;
+    const prefixed = prefix + base;
+    add(prefixed);
+    add(pastForm(prefixed));
+    add(ingForm(prefixed));
+    add(pluralForm(prefixed));
+    if (prefix === 'un') { // only un- prefixes adjectives, so only it grows -ly/-ness kin
+      add(lyForm(prefixed));
+      add(nessForm(prefixed));
+    }
+  }
+}
+
+/** The irregular bases as a set, so expansion leaves their forms alone. */
+const IRREGULAR_SET = new Set(IRREGULARS.split(/\s+/).filter(Boolean));
+
+/** The authored base vocabulary before morphological expansion (kept for the size report). */
+export const BASE_WORDS = new Set(
+  (WORD_CHUNKS.join(' ') + ' ' + EXTRA_CHUNKS.join(' ') + ' ' + SUPPLEMENT + ' ' + IRREGULARS)
+    .split(/\s+/).filter(Boolean).map((w) => w.toLowerCase()),
 );
+
+/**
+ * The forge dictionary: every authored base word plus the regular English family it grows
+ * (plurals, -ed, -ing, -er/-est, -ly, -ness, -ment, -ful, -less, -able, -al, -ous, -ive,
+ * -y, -ish, -en, -ship, -dom, second-generation forms, and curated un-/re-/dis-/mis-/
+ * over-/pre-/out-/under- families). Morphology, not a pasted word list: a few thousand
+ * authored bases cover well over eight thousand playable words, so real words forge.
+ */
+export const WORDS = (() => {
+  const words = new Set();
+  for (const base of BASE_WORDS) {
+    const first = expandBase(base);
+    for (const form of first) words.add(form.toUpperCase());
+    for (const form of expandDerived(first)) words.add(form.toUpperCase());
+  }
+  for (const [prefix, family] of Object.entries(PREFIX_FAMILIES)) {
+    addPrefixFamily(words, BASE_WORDS, prefix, family);
+  }
+  for (const blocked of BLOCKED) words.delete(blocked);
+  return words;
+})();
 
 /** Words the forge can open a round (or a reforge) with: friendly lengths, common endings. */
 export const START_WORDS = [
