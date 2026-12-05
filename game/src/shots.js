@@ -5,6 +5,7 @@
 
 import { createGame, startRound, submitCurrent, tick, dailySetup } from './state.js';
 import { findContinuation, requiredPrefix, continuations, gemLettersOf } from './rules.js';
+import { BASE_WORDS } from './words.js';
 
 /** Forge one autopilot word: ask the rules for a legal continuation and submit it for real. */
 function forgeOne(state) {
@@ -20,6 +21,23 @@ function forgeGemWord(state) {
   const options = continuations(state).filter((w) => gemLettersOf(w).length > 0);
   if (!options.length) return forgeOne(state);
   state.input = options[Math.floor(state.rng() * options.length)];
+  submitCurrent(state);
+  return state.phase === 'play';
+}
+
+/** Forge the climax word: a long authored base word carrying a gem letter, so
+ *  one forge fires the tier-up, long-word and gem bursts together — and the
+ *  word on screen is real vocabulary (QUARTZ, JUNGLE), never a morphology
+ *  accident. Falls back through base words to any legal continuation. */
+function forgeClimaxWord(state) {
+  const options = continuations(state);
+  if (!options.length) return false;
+  const base = options.filter((w) => BASE_WORDS.has(w.toLowerCase()));
+  const gemLong = base.filter((w) => w.length >= 6 && gemLettersOf(w).length > 0);
+  const long = base.filter((w) => w.length >= 7);
+  const pool = gemLong.length ? gemLong : long.length ? long : base.length ? base : options;
+  pool.sort((a, b) => b.length - a.length || a.localeCompare(b));
+  state.input = pool[0];
   submitCurrent(state);
   return state.phase === 'play';
 }
@@ -63,13 +81,15 @@ export function stageShot(name, seed) {
   startRound(state);
   state.bestScore = name === 'end' ? 200 : 615; // the end scene then earns its NEW BEST badge
   if (name === 'combo') {
-    // The combo climax: eleven clean links climb to BLAZING, the last of them a gem
-    // word, so the ladder strip, the score popup with its tier burst, the gem tiles
-    // and a full chain history all show in one frame.
-    for (let i = 0; i < 10 && forgeOne(state); i++) { /* climb the ladder */ }
-    forgeGemWord(state);
-    tick(state, 36); // the first rust falls after its grace period
-    forgeOne(state);
+    // The combo climax: nine clean links, the first rust falls, then one long
+    // gem word as the tenth link — tier-up to BLAZING, long-word seconds and a
+    // gem payday burst together over the staircase ladder, the gem meter and a
+    // full chain history, all in one frame.
+    for (let i = 0; i < 4 && forgeOne(state); i++) { /* climb toward Blazing */ }
+    forgeGemWord(state); // bank a gem early so the meter shows progress
+    for (let i = 0; i < 4 && forgeOne(state); i++) { /* nine clean links */ }
+    tick(state, 44); // the first rust falls after its grace period
+    forgeClimaxWord(state);
     const next = findContinuation(state, state.rng);
     state.input = next ? next.slice(0, Math.min(next.length - 1, 3)) : '';
     state.timeLeft = 41;
@@ -77,9 +97,11 @@ export function stageShot(name, seed) {
   }
 
   if (name === 'double') {
-    // The teaching moment: four words forged, one rejected word on screen with its
-    // plain-words reason and two live examples, the suggestion chips back in view,
-    // and the fifth word — the DOUBLE LINK — half-typed under its glowing badge.
+    // The teaching moment: a first-ever round, four words forged, one rejected
+    // word on screen with its plain-words reason and two live examples, the
+    // suggestion chips in view, and the fifth word — the DOUBLE LINK — announced
+    // by its full-width banner and half-typed under its glowing badge.
+    state.firstRound = true;
     for (let i = 0; i < 4 && forgeBest(state); i++) { /* four links, double link due next */ }
     const prefix = requiredPrefix(state);
     state.input = `${prefix}ZZ`;
@@ -90,8 +112,11 @@ export function stageShot(name, seed) {
     return state;
   }
 
-  // end: forge words and let the clock run out through the real tick path.
-  for (let i = 0; i < 18 && forgeOne(state); i++) {
+  // end: forge a rich chain — a climax word mid-round so the moment card has a
+  // story — then let the clock run out through the real tick path.
+  for (let i = 0; i < 9 && forgeOne(state); i++) { tick(state, 3); }
+  forgeClimaxWord(state);
+  for (let i = 0; i < 12 && forgeOne(state); i++) {
     tick(state, 5);
     if (state.phase !== 'play') break;
   }

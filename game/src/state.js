@@ -6,19 +6,23 @@
 import { START_WORDS } from './words.js';
 import {
   checkWord, scoreWord, findContinuation, continuations, maskHint,
-  isDoubleLinkNext, suggestionChips, timeForWord, comboTier,
+  isDoubleLinkNext, suggestionChips, timeForWord, comboTier, longWordLabel,
   HINT_COST, TIER_UP_SECONDS, GEMS_PER_TIME_BONUS, GEM_TIME_SECONDS, GEM_LETTERS,
 } from './rules.js';
 
 export const ROUND_SECONDS = 60;
-export const MAX_TIME = 75;
+export const MAX_TIME = 80;
 export const TIME_PENALTY = 2;
-export const RUST_EVERY_SECONDS = 15;
+export const RUST_EVERY_SECONDS = 17;
 export const HINTS_PER_ROUND = 3;
 /** The opening is gentle: the first rust waits this long past the heat's pace,
- *  and the first rejected word inside the opening window costs nothing. */
-export const FIRST_RUST_GRACE = 20;
+ *  and the first rejected word inside the opening window costs nothing.
+ *  v7 stretches the grace to 25s and banks up to 20 spare seconds (maxTime),
+ *  so a strong opening run is rewarded instead of clipped by the clock cap. */
+export const FIRST_RUST_GRACE = 25;
 export const GENTLE_OPENING_SECONDS = 20;
+/** Spare seconds a round can bank above its starting clock. */
+export const TIME_BANK = 20;
 
 /** Encouragement lines as the chain grows, appended to the forged-word feedback. */
 export const MILESTONES = {
@@ -30,11 +34,13 @@ export const MILESTONES = {
   20: 'Chain of 20 — legendary forging!',
 };
 
-/** The three forge heats: round length and rust pace. Classic is the original 60-second round. */
+/** The three forge heats: round length and rust pace. Classic is the original 60-second round.
+ *  v7 eases every rust pace by 1–2s: the rust still bites, but a chain now lives
+ *  long enough to show off its double links and ladder climbs before letters die. */
 export const DIFFICULTIES = [
-  { id: 'chill', label: 'Chill', seconds: 90, rustEvery: 20, blurb: '90s · rust every 20s' },
-  { id: 'classic', label: 'Classic', seconds: 60, rustEvery: 15, blurb: '60s · rust every 15s' },
-  { id: 'blitz', label: 'Blitz', seconds: 30, rustEvery: 10, blurb: '30s · rust every 10s' },
+  { id: 'chill', label: 'Chill', seconds: 90, rustEvery: 22, blurb: '90s · rust every 22s' },
+  { id: 'classic', label: 'Classic', seconds: 60, rustEvery: 17, blurb: '60s · rust every 17s' },
+  { id: 'blitz', label: 'Blitz', seconds: 30, rustEvery: 11, blurb: '30s · rust every 11s' },
 ];
 
 /** The difficulty record for an id, falling back to Classic for anything unknown. */
@@ -103,6 +109,28 @@ function saveDailyBest(dateKey, score) {
   }
 }
 
+/** Rounds this browser has finished. Zero means the next round is a first-ever
+ *  round: the coach banner and the longer chip window switch on for it. */
+export function loadRoundsPlayed() {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const value = Number.parseInt(localStorage.getItem('chainsmith-rounds-played') ?? '', 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveRoundsPlayed(count) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('chainsmith-rounds-played', String(count));
+    }
+  } catch {
+    /* a returning player simply gets the coach again — harmless */
+  }
+}
+
 /** Deterministic RNG (mulberry32) so ?seed= and the screenshot scenes are reproducible. */
 export function makeRng(seed) {
   let a = (seed >>> 0) || 1;
@@ -126,8 +154,11 @@ export function createGame(seed = 1, difficultyId = 'classic') {
     dailyGem: null, // the day's gem letter, set only in a daily round
     dailyBest: loadDailyBest(daily.dateKey),
     difficultyId: difficulty.id,
-    maxTime: difficulty.seconds + 15,
+    maxTime: difficulty.seconds + TIME_BANK,
     rustEvery: difficulty.rustEvery,
+    roundsPlayed: loadRoundsPlayed(),
+    firstRound: loadRoundsPlayed() === 0, // a first-ever round gets the coach + longer chip window
+    bestMoment: null, // { word, points, breakdown, doubled, gems, tierUp, timeGain } — the round's biggest forge
     score: 0,
     timeLeft: difficulty.seconds,
     elapsed: 0, // seconds since the round opened (the gentle-opening window reads this)
@@ -171,7 +202,7 @@ export function createGame(seed = 1, difficultyId = 'classic') {
 export function setDifficulty(state, difficultyId) {
   const difficulty = difficultyById(difficultyId);
   state.difficultyId = difficulty.id;
-  state.maxTime = difficulty.seconds + 15;
+  state.maxTime = difficulty.seconds + TIME_BANK;
   state.rustEvery = difficulty.rustEvery;
   state.timeLeft = difficulty.seconds;
   state.bestScore = loadBestScore(difficulty.id);
@@ -211,13 +242,15 @@ export function startRound(state, mode = 'heat') {
   state.phase = 'play';
   state.score = 0;
   state.timeLeft = difficulty.seconds;
-  state.maxTime = difficulty.seconds + 15;
+  state.maxTime = difficulty.seconds + TIME_BANK;
   state.rustEvery = difficulty.rustEvery;
   state.elapsed = 0;
   state.rustClock = 0;
   state.rustCount = 0;
   state.slipForgiven = false;
   state.lastGain = null;
+  state.bestMoment = null;
+  state.firstRound = state.roundsPlayed === 0;
   state.chainCount = 0;
   state.cleanStreak = 0;
   state.bestStreak = 0;
@@ -359,7 +392,19 @@ export function submitCurrent(state) {
   const timeGain = timeForWord(verdict.word) + (scored.tierUp ? TIER_UP_SECONDS : 0) + gemTime;
   state.timeLeft = Math.min(state.maxTime, state.timeLeft + timeGain);
   state.used.add(verdict.word);
-  state.history.push({ word: verdict.word, points: scored.points, doubled: scored.doubled, gems: scored.gems });
+  state.history.push({
+    word: verdict.word, points: scored.points, doubled: scored.doubled, gems: scored.gems,
+    tierUp: scored.tierUp, timeGain, longLabel: longWordLabel(verdict.word),
+  });
+  // The round's biggest forge so far, kept whole so the end screen can replay
+  // the moment — word, points, and exactly how the score broke down.
+  if (!state.bestMoment || scored.points > state.bestMoment.points) {
+    state.bestMoment = {
+      word: verdict.word, points: scored.points, breakdown: scored.breakdown,
+      doubled: scored.doubled, gems: scored.gems, tierUp: scored.tierUp,
+      tierName: comboTier(state).tier.name, timeGain,
+    };
+  }
   state.currentWord = verdict.word;
   state.chainCount += 1;
   state.longestChain = Math.max(state.longestChain, state.chainCount);
@@ -374,6 +419,8 @@ export function submitCurrent(state) {
   state.lastGain = {
     points: scored.points, word: verdict.word, doubled: scored.doubled,
     tierUp: scored.tierUp, tierName: tier.name, gems: scored.gems, timeGain,
+    gemTime: gemTime > 0, longLabel: longWordLabel(verdict.word),
+    breakdown: scored.breakdown,
     seq: (state.lastGain?.seq ?? 0) + 1,
   };
   const milestone = MILESTONES[state.chainCount];
@@ -438,6 +485,8 @@ export function tick(state, dt) {
 
 export function endRound(state) {
   state.phase = 'end';
+  state.roundsPlayed += 1;
+  saveRoundsPlayed(state.roundsPlayed);
   if (state.mode === 'daily') {
     if (state.score > state.dailyBest) {
       state.dailyBest = state.score;
@@ -485,6 +534,7 @@ export function roundStats(state) {
     tierPoints: state.tierPointsTotal,
     gemsCollected: state.gemsCollected,
     doubleLinks: state.doubleCount,
+    bestMoment: state.bestMoment,
     longestChain: state.longestChain,
     rustedCount: state.rusted.size,
     difficultyLabel: state.mode === 'daily' ? 'Daily' : difficultyById(state.difficultyId).label,

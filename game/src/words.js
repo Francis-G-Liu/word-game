@@ -445,6 +445,11 @@ const BLOCKED = new Set([
   'ASS', 'DAMN', 'BITCH', 'FUCK', 'SHIT', 'DICK', 'PUSSY', 'WHORE', 'SLUT', 'NIGGER', 'FAGGOT',
   'RETARD', 'CUNT', 'BASTARD', 'PISS', 'COCK', 'TIT', 'BOOB', 'PORN', 'RAPE', 'NAZI',
   'MEATED', 'SHILY', 'TRUELY', 'RUNNED', 'GOED', 'EATED', 'SITTED', 'WINNED',
+  // v7 curation: irregular plurals and undoubled pasts morphology must never grow.
+  'CHILDS', 'GOOSES', 'MOUSES', 'FOOTS', 'TOOTHS', 'MANS', 'WOMANS', 'SHEEPS', 'DEERS',
+  'OCCURED', 'OCCURING', 'BEGINING', 'PREFERED', 'PREFERING', 'REFERED', 'REFERING',
+  'ADMITED', 'ADMITING', 'PERMITED', 'PERMITING', 'REGRETED', 'FORGETED', 'CONTROLED',
+  'CHANGABLE', 'PUBLICALLY', 'IMPORTANTER', 'IMPORTANTEST',
 ]);
 
 // Function words and irregular adverbs a player may well type: accepted exactly as
@@ -457,7 +462,14 @@ const DIRECT_WORDS = `too yet then here why how what who which whose whom especi
   nowhere someone anyone everyone nobody somebody anybody everybody everything something anything
   nothing whatever whoever whenever wherever whichever thus hence henceforth thereby therein
   thereof thereto hereby wherein whereby whereupon moreover nonetheless nevertheless
-  bit bitten did done had learned pants clothes pajamas upstairs downstairs impossible`.split(/\s+/).filter(Boolean);
+  bit bitten did done had learned pants clothes pajamas upstairs downstairs impossible
+  between against down each few for him least noon noun our out past poor she the while you your`.split(/\s+/).filter(Boolean);
+
+// v7 everyday additions: common words players reach for that earlier chunks missed.
+// As bases they grow their regular families (sheet -> sheets, mark -> marked).
+const V7_EVERYDAY = `strength character chorus yacht queue choir chaos critique lawyer invention
+  electricity effect electric foreign indeed instrument molecule opposite paragraph particular
+  plural practice quart quotient several sheet slave soil syllable triangle vowel fat mark row`.split(/\s+/).filter(Boolean);
 
 /** Count the vowel letters in a lowercase word (doubling rules care about one-syllable words). */
 function vowelCount(word) {
@@ -466,8 +478,17 @@ function vowelCount(word) {
   return n;
 }
 
+/** Final-stressed verbs whose last consonant doubles despite two syllables
+ *  (occur -> occurred, prefer -> preferred, admit -> admitted). */
+const STRESSED_FINAL = new Set([
+  'occur', 'begin', 'prefer', 'refer', 'admit', 'permit', 'commit', 'submit',
+  'regret', 'forget', 'control', 'patrol', 'equip', 'compel', 'expel', 'infer',
+  'transfer', 'defer', 'emit', 'omit', 'transmit', 'acquit', 'deter', 'recur',
+]);
+
 /** True when the final consonant doubles before -ed/-ing/-er (run -> running, stop -> stopped). */
 function doublesFinal(word) {
+  if (STRESSED_FINAL.has(word)) return true;
   return word.length <= 6 && vowelCount(word) === 1 && /[^aeiou][aeiou][bcdfgklmnprstz]$/.test(word);
 }
 
@@ -528,6 +549,7 @@ function agentForm(word) {
  *  Short y-words keep the y (shy -> shyly, dry -> dryly); -ue drops its e (true -> truly);
  *  -ll takes a bare -y (full -> fully, dull -> dully). */
 function lyForm(word) {
+  if (word === 'public') return 'publicly'; // the one -ic adjective that refuses -ally
   if (word.endsWith('ic')) return word + 'ally';
   if (/[^aeiou]y$/.test(word)) return word.length <= 3 ? word + 'ly' : word.slice(0, -1) + 'ily';
   if (word.endsWith('le') && word.length > 3) return word.slice(0, -1) + 'y';
@@ -738,7 +760,10 @@ function expandBase(word) {
   add(pluralForm(word));
   if (!STRONG_PAST.has(word)) add(pastForm(word));
   add(ingForm(word));
-  if (COMPARATIVE_ADJECTIVES.has(word) || inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4) {
+  // Comparatives only for curated adjectives and genuinely short ones: long
+  // Latinate adjectives take "more", never -er (important -> more important).
+  if (COMPARATIVE_ADJECTIVES.has(word)
+    || (word.length <= 7 && (inFamily('ly', word) || /[^aeiou]y$/.test(word) || word.length <= 4))) {
     for (const form of comparativeForms(word)) add(form);
   }
   if (inFamily('able', word)) add(agentForm(word));
@@ -808,7 +833,7 @@ const IRREGULAR_SET = new Set(IRREGULARS.split(/\s+/).filter(Boolean));
 
 /** The authored base vocabulary before morphological expansion (kept for the size report). */
 export const BASE_WORDS = new Set(
-  (WORD_CHUNKS.join(' ') + ' ' + EXTRA_CHUNKS.join(' ') + ' ' + SUPPLEMENT + ' ' + V6_EVERYDAY + ' ' + IRREGULARS)
+  (WORD_CHUNKS.join(' ') + ' ' + EXTRA_CHUNKS.join(' ') + ' ' + SUPPLEMENT + ' ' + V6_EVERYDAY + ' ' + V7_EVERYDAY.join(' ') + ' ' + IRREGULARS)
     .split(/\s+/).filter(Boolean).map((w) => w.toLowerCase()),
 );
 

@@ -83,10 +83,34 @@ export function gemLettersOf(word) {
   return found;
 }
 
-/** Seconds a forged word buys: 2 base, +1 for a 7-8 letter word, +2 for 9 or more.
- *  Long words are harder to find under pressure, so the forge pays time for them. */
+/** Seconds a forged word buys: 2 base, +1 from 6 letters, +2 from 8, +3 from 10.
+ *  v7 pays the long-word bonus one letter earlier at every step: under a ticking
+ *  clock a six-letter find is already a small triumph, and paying for it keeps
+ *  chains alive long enough to reach the double links and the top of the ladder. */
 export function timeForWord(word) {
-  return 2 + (word.length >= 9 ? 2 : word.length >= 7 ? 1 : 0);
+  return 2 + (word.length >= 10 ? 3 : word.length >= 8 ? 2 : word.length >= 6 ? 1 : 0);
+}
+
+/** The long-word label a forged word earns, or '' for an ordinary word. The popup
+ *  and the end-screen recap use it to name the moment, not just count the seconds. */
+export function longWordLabel(word) {
+  if (word.length >= 10) return 'EPIC WORD';
+  if (word.length >= 8) return 'LONG WORD';
+  if (word.length >= 6) return 'STRETCH WORD';
+  return '';
+}
+
+/** Progress toward the next combo tier as filled/empty pips, for the ladder strip:
+ *  how many clean links this tier has banked, and how many the tier spans. */
+export function tierProgress(state) {
+  const { tier, next } = comboTier(state);
+  if (!next) return { filled: 1, span: 1, atTop: true };
+  return { filled: state.cleanStreak - tier.streak, span: next.streak - tier.streak, atTop: false };
+}
+
+/** Gem-meter progress: gems banked toward the next +2s, out of GEMS_PER_TIME_BONUS. */
+export function gemProgress(state) {
+  return { banked: state.gemsCollected % GEMS_PER_TIME_BONUS, need: GEMS_PER_TIME_BONUS };
 }
 
 /** Two real words that could legally continue the chain right now, for teaching
@@ -264,10 +288,34 @@ export function suggestionChips(state) {
 
 /** Should the suggestion chips show? While the player is finding their feet (the
  *  first eight links), whenever the clean streak is short, and right after a
- *  rejection. Once the player is rolling, the training wheels come off. */
+ *  rejection. In a first-ever round the training wheels stay on for the first
+ *  twelve links, so a newcomer meets a double link with help still in reach.
+ *  Once the player is rolling, the training wheels come off. */
 export function chipsVisible(state) {
-  return state.phase === 'play'
-    && (state.chainCount < 8 || state.cleanStreak < 3 || state.lastWasBad);
+  if (state.phase !== 'play') return false;
+  if (state.firstRound && state.chainCount < 12) return true;
+  return state.chainCount < 8 || state.cleanStreak < 3 || state.lastWasBad;
+}
+
+/**
+ * The first-round coach: one short instruction for the player's next move, shown
+ * only while a first-ever round is still teaching the loop (the first four links).
+ * Each line names the exact thing to look at or tap, so the first ten seconds of
+ * play never require guessing. Returns '' once the coach steps aside.
+ */
+export function coachLine(state) {
+  if (state.phase !== 'play' || !state.firstRound || state.chainCount >= 4) return '';
+  const prefix = requiredPrefix(state);
+  if (state.chainCount === 0) {
+    return `Coach: the glowing ${prefix} is your starting letter. Tap a suggestion chip below, or type any word starting with ${prefix} — then press Enter.`;
+  }
+  if (isDoubleLinkActive(state)) {
+    return `Coach: this is a DOUBLE LINK — your word must start with ${prefix}, the last two letters, and it pays double. The chips below already fit.`;
+  }
+  if (state.chainCount === 1) {
+    return `Coach: one forged! The chain now needs a word starting with ${prefix}. Longer words buy more time — 6+ letters pay extra seconds.`;
+  }
+  return `Coach: keep the chain unbroken — clean links climb the combo ladder above. A rejected word costs 2s and resets the ladder, but always tells you why.`;
 }
 
 /** Mask a hint word: first three letters shown, the rest hidden behind dots. */
